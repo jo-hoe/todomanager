@@ -7,7 +7,7 @@ parser.add_argument("-u", "--user_id")
 parser.add_argument("-t", "--token")
 args = parser.parse_args()
 
-max_items = 100
+max_items = 300
 
 headers = {"Authorization": "Bearer " + args.token}
 url = "https://graph.microsoft.com/v1.0/me/todo/lists/"
