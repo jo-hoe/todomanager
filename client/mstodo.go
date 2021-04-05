@@ -20,9 +20,11 @@ type MSToDo struct {
 }
 
 func NewMSToDo(applicationId string, clientSecret string, tenantId string) *MSToDo {
-	return &MSToDo{
+	mstodo:= &MSToDo{
 		client: nil,
 	}
+	mstodo.initializOAuth(applicationId, clientSecret, tenantId)
+	return mstodo
 }
 
 func (msToDo *MSToDo) GetAllTask() (tasks []ToDoTask) {
