@@ -1,11 +1,15 @@
 package client
 
+import (
+	"time"
+)
+
 type ToDoTask struct {
-	Title string
-	
+	ID      string
+	Title   string
+	DueDate time.Time
 }
 
-// ToDoClient
 type ToDoClient interface {
 	GetAllTask() (tasks []ToDoTask)
 	UpdateTask(task ToDoTask) error
