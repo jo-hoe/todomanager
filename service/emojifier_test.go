@@ -7,7 +7,7 @@ import (
 // MockStrategy adds emoji to text
 type MockStrategy struct{}
 
-func (mock *MockStrategy) Emojify(input string) (output string) {
+func (mock *MockStrategy) Emojify(input string, stringMap map[string]string) (output string) {
 	return input + "mock"
 }
 
@@ -32,17 +32,17 @@ func TestEmojifier_HasEmoji(t *testing.T) {
 	service := createEmojifier()
 
 	test := "❤hello"
-	if !service.HasEmoji(test) {
+	if !service.hasEmoji(test) {
 		t.Errorf("Did not find emoji in: " + test)
 	}
 
 	test = "hello ❤"
-	if !service.HasEmoji(test) {
+	if !service.hasEmoji(test) {
 		t.Errorf("Did not find emoji in: " + test)
 	}
 
 	test = "hello"
-	if service.HasEmoji(test) {
+	if service.hasEmoji(test) {
 		t.Errorf("Did find emoji in: " + test)
 	}
 }
@@ -66,5 +66,26 @@ func TestEmojifier_Emojify(t *testing.T) {
 	output = service.Emojify(input)
 	if output != input {
 		t.Errorf("another emoji was insert but should not have been")
+	}
+}
+
+func TestEmojifier_getStringMap(t *testing.T) {
+	service := createEmojifier()
+
+	stringMap := service.getStringMap()
+	if stringMap == nil {
+		t.Errorf("string map was not generated")
+	}
+	if _, contains := stringMap["heart"]; !contains {
+		t.Errorf("string does not contain 'heart'")
+		if stringMap["heart"] != "❤" {
+			t.Errorf("'heart' is mapped to '" + stringMap["heart"] + "'")
+		}
+	}
+	if _, contains := stringMap["love"]; !contains {
+		t.Errorf("string does not contain 'love'")
+		if stringMap["love"] != "❤" {
+			t.Errorf("'love' is mapped to '" + stringMap["love"] + "'")
+		}
 	}
 }
