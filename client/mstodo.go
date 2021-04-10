@@ -1,79 +1,105 @@
 package client
 
 import (
-	"context"
-	"crypto/tls"
-	"log"
+	"bytes"
+	"encoding/json"
 	"net/http"
-	"net/url"
-
-	"golang.org/x/oauth2"
+	"time"
 )
 
-var (
-	conf *oauth2.Config
-	ctx  context.Context
-)
+const listURL = "https://graph.microsoft.com/v1.0/me/todo/lists/"
 
 type MSToDo struct {
-	client *http.Client
+	client    *http.Client
+	taskCache map[string]msTask
 }
 
-func NewMSToDo(applicationId string, clientSecret string, tenantId string) *MSToDo {
-	mstodo:= &MSToDo{
-		client: nil,
+type msList struct {
+	ID string `json:"id"`
+}
+
+type msTask struct {
+	ID          string      `json:"id"`
+	DisplayName string      `json:"displayName"`
+	DueDate     dueDateTime `json:"dueDateTime"`
+	ListID      string
+}
+
+type dueDateTime struct {
+	DateTime time.Time `json:"id" examples:"2020-08-25T04:00:00.0000000"`
+}
+
+func NewMSToDo(client *http.Client) *MSToDo {
+	mstodo := &MSToDo{
+		client:    client,
+		taskCache: make(map[string]msTask),
 	}
-	mstodo.initializOAuth(applicationId, clientSecret, tenantId)
 	return mstodo
 }
 
+// GetAllTask returns all tasks.
+// Items will be kepted in a volatile RAM
 func (msToDo *MSToDo) GetAllTask() (tasks []ToDoTask) {
-	return nil
+	taskLists := msToDo.getTaskLists()
+
+	result := make([]ToDoTask, 0)
+	msToDo.taskCache = make(map[string]msTask)
+
+	for _, taskList := range taskLists {
+		tasksInList := msToDo.getTasksForList(taskList.ID)
+
+		for _, task := range tasksInList {
+			task.ListID = taskList.ID
+
+			result = append(result, ToDoTask{
+				ID:      task.ID,
+				Title:   task.DisplayName,
+				DueDate: task.DueDate.DateTime,
+			})
+
+			msToDo.taskCache[task.ID] = task
+		}
+	}
+
+	return result
 }
 
 func (msToDo *MSToDo) UpdateTask(task ToDoTask) error {
-	return nil
+	if len(msToDo.taskCache) == 0 {
+		msToDo.GetAllTask()
+	}
+
+	listId := msToDo.taskCache[task.ID].ListID
+
+	payload, _ := json.Marshal(msToDo)
+	req, _ := http.NewRequest(http.MethodPut, listURL+listId, bytes.NewBuffer(payload))
+	_, err := msToDo.client.Do(req)
+
+	return err
 }
 
-func (msToDo *MSToDo) callbackHandler(w http.ResponseWriter, r *http.Request) {
-	queryParts, _ := url.ParseQuery(r.URL.RawQuery)
+func (msToDo *MSToDo) getTasksForList(listID string) []msTask {
+	tasks := []msTask{}
+	msToDo.getDecoder(listURL+listID, &tasks)
+	return tasks
+}
 
-	// Use the authorization code that is pushed to the redirect
-	// URL.
-	code := queryParts["code"][0]
-	log.Printf("code: %s\n", code)
+func (msToDo *MSToDo) getTaskLists() []msList {
+	lists := []msList{}
+	msToDo.getDecoder(listURL, &lists)
+	return lists
+}
 
-	// Exchange will do the handshake to retrieve the initial access token.
-	tok, err := conf.Exchange(ctx, code)
+func (msToDo *MSToDo) getDecoder(url string, data interface{}) {
+	resp, err := msToDo.client.Get(url)
+	perror(err)
+	defer resp.Body.Close()
+	decoder := json.NewDecoder(resp.Body)
+	err = decoder.Decode(&data)
+}
+
+func perror(err error) {
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
-	log.Printf("Token: %s", tok)
-	// The HTTP Client returned by conf.Client will refresh the token as necessary.
-	msToDo.client = conf.Client(ctx, tok)
-}
-
-func (msToDo *MSToDo) initializOAuth(applicationId string, clientSecret string, tenantId string) {
-	ctx = context.Background()
-	conf = &oauth2.Config{
-		ClientID:     applicationId,
-		ClientSecret: clientSecret,
-		Scopes:       []string{"offline_access", "Tasks.ReadWrite"},
-		Endpoint: oauth2.Endpoint{
-			AuthURL:  "https://login.microsoftonline.com/" + applicationId + "/oauth2/v2.0/authorize",
-			TokenURL: "https://login.microsoftonline.com/" + applicationId + "/oauth2/v2.0/token",
-		},
-		// my own callback URL
-		RedirectURL: "http://127.0.0.1:9999/oauth/callback",
-	}
-
-	// add transport for self-signed certificate to context
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-	}
-	sslcli := &http.Client{Transport: tr}
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, sslcli)
-
-	http.HandleFunc("/oauth/callback", msToDo.callbackHandler)
-	log.Fatal(http.ListenAndServe(":9999", nil))
 }
