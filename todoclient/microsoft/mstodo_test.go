@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	todoclient ".."
 )
 
 // RoundTripFunc .
@@ -31,6 +34,22 @@ func TestMSToDo_GetAllTask(t *testing.T) {
 	tasks := api.GetAllTask()
 	if len(tasks) != 6 {
 		t.Errorf("Expected 6 but found %d tasks", len(tasks))
+	}
+}
+
+func TestMSToDo_UpdateTask(t *testing.T) {
+	client := createMockClient()
+
+	api := NewMSToDo(client)
+
+	err := api.UpdateTask(todoclient.ToDoTask{
+		ID:      "atask",
+		Title:   "test",
+		DueDate: time.Now(),
+	})
+
+	if(err != nil){
+		t.Errorf("Error: %s", err)
 	}
 }
 

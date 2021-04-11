@@ -3,10 +3,11 @@ package microsoft
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
-	client ".."
+	todoclient ".."
 )
 
 const listURL = "https://graph.microsoft.com/v1.0/me/todo/lists/"
@@ -53,10 +54,10 @@ func NewMSToDo(client *http.Client) *MSToDo {
 
 // GetAllTask returns all tasks.
 // Items will be kepted in a volatile RAM
-func (msToDo *MSToDo) GetAllTask() (tasks []client.ToDoTask) {
+func (msToDo *MSToDo) GetAllTask() (tasks []todoclient.ToDoTask) {
 	taskLists := msToDo.getTaskLists()
 
-	result := make([]client.ToDoTask, 0)
+	result := make([]todoclient.ToDoTask, 0)
 	msToDo.taskCache = make(map[string]msTask)
 
 	for _, taskList := range taskLists.Value {
@@ -65,7 +66,7 @@ func (msToDo *MSToDo) GetAllTask() (tasks []client.ToDoTask) {
 		for _, task := range tasksInList {
 			task.ListID = taskList.ID
 
-			result = append(result, client.ToDoTask{
+			result = append(result, todoclient.ToDoTask{
 				ID:      task.ID,
 				Title:   task.DisplayName,
 				DueDate: task.DueDate,
@@ -78,15 +79,16 @@ func (msToDo *MSToDo) GetAllTask() (tasks []client.ToDoTask) {
 	return result
 }
 
-func (msToDo *MSToDo) UpdateTask(task client.ToDoTask) error {
+func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	if len(msToDo.taskCache) == 0 {
 		msToDo.GetAllTask()
 	}
 
-	listId := msToDo.taskCache[task.ID].ListID
+	msTask := msToDo.taskCache[task.ID]
+	listId := msTask.ListID
 
-	payload, _ := json.Marshal(msToDo)
-	req, _ := http.NewRequest(http.MethodPut, listURL+listId, bytes.NewBuffer(payload))
+	payload, _ := json.Marshal(msTask)
+	req, _ := http.NewRequest(http.MethodPut, listURL+listId+"/tasks/"+task.ID, bytes.NewBuffer(payload))
 	_, err := msToDo.client.Do(req)
 
 	return err
@@ -125,14 +127,10 @@ func (msToDo *MSToDo) getTaskLists() msLists {
 
 func (msToDo *MSToDo) getData(url string, data interface{}) {
 	resp, err := msToDo.client.Get(url)
-	perror(err)
+	if(err != nil){
+		fmt.Errorf("Error after GET call:%s", err.Error())
+	}
 	defer resp.Body.Close()
 	decoder := json.NewDecoder(resp.Body)
 	decoder.Decode(&data)
-}
-
-func perror(err error) {
-	if err != nil {
-		panic(err)
-	}
 }
