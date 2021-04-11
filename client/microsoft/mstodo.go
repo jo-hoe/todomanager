@@ -93,23 +93,33 @@ func (msToDo *MSToDo) UpdateTask(task client.ToDoTask) error {
 }
 
 func (msToDo *MSToDo) getTasksForList(listID string) []msTask {
-	tasks := msTasks{}
-	msToDo.getData(listURL+listID, tasks)
-
 	result := []msTask{}
-	for _, task := range tasks.Value {
-		result = append(result, msTask{
-			ID:          task.ID,
-			DisplayName: task.Title,
-			DueDate:     task.DueDateTime.DateTime,
-		})
+
+	url := listURL + listID + "/tasks"
+	for url != "" {
+		tasks := msTasks{}
+		msToDo.getData(url, &tasks)
+		for _, task := range tasks.Value {
+			result = append(result, msTask{
+				ID:          task.ID,
+				DisplayName: task.Title,
+				DueDate:     task.DueDateTime.DateTime,
+			})
+		}
+		url = tasks.OdataNextlink
 	}
 	return result
 }
 
 func (msToDo *MSToDo) getTaskLists() msLists {
 	lists := msLists{}
-	msToDo.getData(listURL, &lists)
+	url := listURL
+	for url != "" {
+		tmpList := msLists{}
+		msToDo.getData(listURL, &tmpList)
+		lists.Value = append(lists.Value, tmpList.Value...)
+		url = lists.OdataNextlink
+	}
 	return lists
 }
 

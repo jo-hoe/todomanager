@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io/ioutil"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -15,29 +16,46 @@ func (f RoundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req), nil
 }
 
-//NewTestClient returns *http.Client with Transport replaced to avoid making real calls
-func NewTestClient(fn RoundTripFunc) *http.Client {
+//NewMockClient returns *http.Client with Transport replaced to avoid making real calls
+func NewMockClient(fn RoundTripFunc) *http.Client {
 	return &http.Client{
 		Transport: RoundTripFunc(fn),
 	}
 }
 
 func TestMSToDo_GetAllTask(t *testing.T) {
-	client := 
+	client := createMockClient()
 
 	api := NewMSToDo(client)
 
-	api.GetAllTask()
+	tasks := api.GetAllTask()
+	if len(tasks) != 6 {
+		t.Errorf("Expected 6 but found %d tasks", len(tasks))
+	}
 }
 
-func createTestClient(){
-	NewTestClient(func(req *http.Request) *http.Response {
+var firstTaskCall = true
+
+func createMockClient() *http.Client {
+	return NewMockClient(func(req *http.Request) *http.Response {
 		// Test request parameters
-		if req.URL.String().HasSuffix("lists/") 
+		body := ""
+		if strings.HasSuffix(req.URL.String(), "lists/") {
+			body = demoList
+		} else if strings.Contains(req.URL.String(), "tasks") {
+			if firstTaskCall {
+				body = demoTasks1
+				firstTaskCall = false
+			} else {
+				body = demoTasks2
+				firstTaskCall = true
+			}
+
+		}
 		return &http.Response{
 			StatusCode: 200,
 			// Send response to be tested
-			Body: ioutil.NopCloser(bytes.NewBufferString()),
+			Body: ioutil.NopCloser(bytes.NewBufferString(body)),
 			// Must be set to non-nil value or it panics
 			Header: make(http.Header),
 		}
@@ -66,7 +84,7 @@ const demoList = `{
 	]
 }`
 
-const demoTasks = `{
+const demoTasks1 = `{
     "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('someone.someone%40outlook.com')/todo/lists('demo')/tasks",
     "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/todo/lists/demo/tasks?$top=100skip=100",
     "value": [{
