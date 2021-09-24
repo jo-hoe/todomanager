@@ -3,7 +3,7 @@ package microsoft
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -38,8 +38,8 @@ type msTasks struct {
 	OdataNextlink string `json:"@odata.nextLink,omitempty"`
 	Value         []struct {
 		DueDateTime struct {
-			DateTime time.Time `json:"id" examples:"2020-08-25T04:00:00.0000000"`
-		}
+			DateTime string `json:"dateTime" examples:"2020-08-25T04:00:00.0000000"`
+		} `json:"dueDateTime"`
 		ID               string    `json:"id"`
 		Title            string    `json:"title"`
 		CreationDateTime time.Time `json:"createdDateTime"`
@@ -99,16 +99,21 @@ func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 
 func (msToDo *MSToDo) getTasksForList(listID string) []msTask {
 	result := []msTask{}
-
+	timeDueDateLayout := "2006-01-02T15:04:05.9999999" // this weird MS format is not used consistently in JSON object
 	url := listURL + listID + "/tasks"
 	for url != "" {
 		tasks := msTasks{}
 		msToDo.getData(url, &tasks)
+
 		for _, task := range tasks.Value {
+			deserializedTime, err := time.Parse(timeDueDateLayout, task.DueDateTime.DateTime)
+			if err != nil {
+				deserializedTime = time.Time{}
+			}
 			result = append(result, msTask{
 				ID:           task.ID,
 				DisplayName:  task.Title,
-				DueDate:      task.DueDateTime.DateTime,
+				DueDate:      deserializedTime,
 				CreationDate: task.CreationDateTime,
 			})
 		}
@@ -132,7 +137,7 @@ func (msToDo *MSToDo) getTaskLists() msLists {
 func (msToDo *MSToDo) getData(url string, data interface{}) {
 	resp, err := msToDo.client.Get(url)
 	if err != nil {
-		fmt.Errorf("Error after GET call:%s", err.Error())
+		log.Printf("Error after GET call:%s", err.Error())
 	}
 	defer resp.Body.Close()
 	decoder := json.NewDecoder(resp.Body)

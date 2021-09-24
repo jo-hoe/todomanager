@@ -40,10 +40,10 @@ func TestMSToDo_GetAllTask(t *testing.T) {
 func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	client := createMockClient()
 	testTime := time.Date(1990, time.Month(1), 1, 1, 1, 0, 0, time.UTC)
-
 	api := NewMSToDo(client)
 
 	tasks := api.GetAllTask()
+
 	task := tasks[0]
 
 	if len(task.ID) == 0 {
