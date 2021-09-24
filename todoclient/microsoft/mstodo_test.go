@@ -44,7 +44,7 @@ func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	api := NewMSToDo(client)
 
 	tasks := api.GetAllTask()
-	task := tasks[1]
+	task := tasks[0]
 
 	if len(task.ID) == 0 {
 		t.Error("ID is empty")
@@ -52,10 +52,10 @@ func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	if len(task.Title) == 0 {
 		t.Error("Title is empty")
 	}
-	if task.DueDate.Before(testTime) {
+	if testTime.After(task.DueDate) {
 		t.Errorf("DueDate has unexpected value %s", task.DueDate)
 	}
-	if task.CreationTime.Before(testTime) {
+	if testTime.After(task.CreationTime) {
 		t.Errorf("CreationTime has unexpected value %s", task.CreationTime)
 	}
 }
@@ -137,6 +137,10 @@ const demoTasks1 = `{
             },
             "completedDateTime": {
                 "dateTime": "2021-04-04T00:00:00.0000000",
+                "timeZone": "UTC"
+            },
+            "dueDateTime": {
+                "dateTime": "2021-04-04T22:00:00.0000000",
                 "timeZone": "UTC"
             },
             "createdDateTime": "2021-04-04T10:27:46.6543589Z",
