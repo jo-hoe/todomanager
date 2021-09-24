@@ -2,6 +2,9 @@ import requests
 import json
 import webbrowser
 import argparse
+import threading
+from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-c", "--client_id")
@@ -9,10 +12,39 @@ parser.add_argument("-s", "--client_secret")
 parser.add_argument("-t", "--tenant_id")
 args = parser.parse_args()
 
+hostName = "localhost"
+serverPort = 7861
+
+class MyServer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        query = urlparse(self.path).query
+        if not query:
+            self.send_response(200)
+            self.send_header("Content-type", "application/json")
+            self.end_headers()
+            return
+
+        query_components = dict(qc.split("=") for qc in query.split("&"))
+        code = query_components["code"]
+        data = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_uri}
+        access_token_response = requests.post(token_url, data=data, auth=(args.client_id, args.client_secret))
+        json_token = json.loads(access_token_response.text)
+
+        self.send_response(200)
+        self.send_header("Content-type", "application/json")
+        self.end_headers()
+        self.wfile.write(bytes(str(json_token), "utf-8"))
+
+def spinUpServer():
+    webServer = HTTPServer((hostName, serverPort), MyServer)
+    webServer.serve_forever()
+
+threading.Thread(target=spinUpServer).start()
+
 authorize_url = "https://login.microsoftonline.com/" + args.tenant_id + "/oauth2/v2.0/authorize"
 token_url = "https://login.microsoftonline.com/" + args.tenant_id + "/oauth2/v2.0/token"
 headers = {"Content-Type":"application/json","X-Accept":"application/json"}
-redirect_uri = "http://localhost"
+redirect_uri = "http://" + hostName + ":" + str(serverPort)
 scope = "offline_access Tasks.ReadWrite"
 
 questparameter = {  'client_id': args.client_id, 
@@ -26,19 +58,3 @@ request = requests.post(authorize_url, headers=headers, params=questparameter)
 print(request.url)
 
 webbrowser.open(request.url)
-code = input("code:")
-
-
-headers = {"Content-Type":"application/x-www-form-urlencoded"}
-payload = { 'grant_type': 'authorization_code',
-            'client_id': args.client_id, 
-            'code': code, 
-            'redirect_uri': redirect_uri,
-            'scope': scope, 
-            'client_secret': args.client_secret}
-
-data = {'grant_type': 'authorization_code', 'code': code, 'redirect_uri': redirect_uri}
-access_token_response = requests.post(token_url, data=data, auth=(args.client_id, args.client_secret))
-json_token = json.loads(access_token_response.text)
-
-print(json.dumps(json_token, indent=4, sort_keys=True))
