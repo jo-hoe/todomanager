@@ -5,9 +5,10 @@ import (
 )
 
 type ToDoTask struct {
-	ID      string
-	Title   string
-	DueDate time.Time
+	ID           string
+	Title        string
+	DueDate      time.Time
+	CreationTime time.Time
 }
 
 type ToDoClient interface {

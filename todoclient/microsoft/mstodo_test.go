@@ -37,6 +37,29 @@ func TestMSToDo_GetAllTask(t *testing.T) {
 	}
 }
 
+func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
+	client := createMockClient()
+	testTime := time.Date(1990, time.Month(1), 1, 1, 1, 0, 0, time.UTC)
+
+	api := NewMSToDo(client)
+
+	tasks := api.GetAllTask()
+	task := tasks[1]
+
+	if len(task.ID) == 0 {
+		t.Error("ID is empty")
+	}
+	if len(task.Title) == 0 {
+		t.Error("Title is empty")
+	}
+	if task.DueDate.Before(testTime) {
+		t.Errorf("DueDate has unexpected value %s", task.DueDate)
+	}
+	if task.CreationTime.Before(testTime) {
+		t.Errorf("CreationTime has unexpected value %s", task.CreationTime)
+	}
+}
+
 func TestMSToDo_UpdateTask(t *testing.T) {
 	client := createMockClient()
 
@@ -48,7 +71,7 @@ func TestMSToDo_UpdateTask(t *testing.T) {
 		DueDate: time.Now(),
 	})
 
-	if(err != nil){
+	if err != nil {
 		t.Errorf("Error: %s", err)
 	}
 }

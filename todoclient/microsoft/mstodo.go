@@ -18,10 +18,11 @@ type MSToDo struct {
 }
 
 type msTask struct {
-	ID          string    `json:"id"`
-	DisplayName string    `json:"displayName"`
-	DueDate     time.Time `json:"dueDateTime"`
-	ListID      string
+	ID           string    `json:"id"`
+	DisplayName  string    `json:"displayName"`
+	DueDate      time.Time `json:"dueDateTime"`
+	CreationDate time.Time `json:"createdDateTime"`
+	ListID       string
 }
 
 type msLists struct {
@@ -39,8 +40,9 @@ type msTasks struct {
 		DueDateTime struct {
 			DateTime time.Time `json:"id" examples:"2020-08-25T04:00:00.0000000"`
 		}
-		ID    string `json:"id"`
-		Title string `json:"title"`
+		ID               string    `json:"id"`
+		Title            string    `json:"title"`
+		CreationDateTime time.Time `json:"createdDateTime"`
 	} `json:"value"`
 }
 
@@ -67,9 +69,10 @@ func (msToDo *MSToDo) GetAllTask() (tasks []todoclient.ToDoTask) {
 			task.ListID = taskList.ID
 
 			result = append(result, todoclient.ToDoTask{
-				ID:      task.ID,
-				Title:   task.DisplayName,
-				DueDate: task.DueDate,
+				ID:           task.ID,
+				Title:        task.DisplayName,
+				DueDate:      task.DueDate,
+				CreationTime: task.CreationDate,
 			})
 
 			msToDo.taskCache[task.ID] = task
@@ -103,9 +106,10 @@ func (msToDo *MSToDo) getTasksForList(listID string) []msTask {
 		msToDo.getData(url, &tasks)
 		for _, task := range tasks.Value {
 			result = append(result, msTask{
-				ID:          task.ID,
-				DisplayName: task.Title,
-				DueDate:     task.DueDateTime.DateTime,
+				ID:           task.ID,
+				DisplayName:  task.Title,
+				DueDate:      task.DueDateTime.DateTime,
+				CreationDate: task.CreationDateTime,
 			})
 		}
 		url = tasks.OdataNextlink
@@ -127,7 +131,7 @@ func (msToDo *MSToDo) getTaskLists() msLists {
 
 func (msToDo *MSToDo) getData(url string, data interface{}) {
 	resp, err := msToDo.client.Get(url)
-	if(err != nil){
+	if err != nil {
 		fmt.Errorf("Error after GET call:%s", err.Error())
 	}
 	defer resp.Body.Close()
