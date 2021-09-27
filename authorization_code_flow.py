@@ -51,8 +51,7 @@ questparameter = {  'client_id': args.client_id,
                     'response_type': 'code', 
                     'redirect_uri': redirect_uri, 
                     'response_mode': 'query', 
-                    'scope': scope, 
-                    'state': '12345'}
+                    'scope': scope}
 
 request = requests.post(authorize_url, headers=headers, params=questparameter)
 print(request.url)
