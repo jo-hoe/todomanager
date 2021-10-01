@@ -46,7 +46,7 @@ type msTasks struct {
 	} `json:"value"`
 }
 
-func NewMSToDo(client *http.Client) *MSToDo {
+func NewMSToDo(client *http.Client) *MSToDo { // add config store here
 	mstodo := &MSToDo{
 		client:    client,
 		taskCache: make(map[string]msTask),
@@ -141,5 +141,8 @@ func (msToDo *MSToDo) getData(url string, data interface{}) {
 	}
 	defer resp.Body.Close()
 	decoder := json.NewDecoder(resp.Body)
-	decoder.Decode(&data)
+	err = decoder.Decode(&data)
+	if err != nil {
+		log.Printf("Could not decode data :%v", err)
+	}
 }
