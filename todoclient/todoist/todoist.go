@@ -12,14 +12,16 @@ type TodoistClient struct {
 }
 
 type TodoistTask struct {
-	ID        int64     `json:"id"`
-	ProjectID int64     `json:"project_id"`
-	Content   string    `json:"content"`
-	Created   time.Time `json:"created" examples:"2020-04-06T07:31:55Z"`
-	Due       struct {
-		Date string `json:"date,omitempty" examples:"2021-11-08"`
-	} `json:"due"`
-	URL string `json:"url"`
+	ID        int64      `json:"id"`
+	ProjectID int64      `json:"project_id"`
+	Content   string     `json:"content"`
+	Created   time.Time  `json:"created" examples:"2020-04-06T07:31:55Z"`
+	Due       TodoistDue `json:"due,omitempty"`
+	URL       string     `json:"url"`
+}
+
+type TodoistDue struct {
+	Date string `json:"date,omitempty" examples:"2021-11-08"`
 }
 
 func NewTodoistClient(httpClient *http.Client) *TodoistClient {
