@@ -52,6 +52,10 @@ func NewClient(config MSClientConfig, saveToken func(token *oauth2.Token)) *http
 	if err != nil {
 		log.Fatalln(err)
 	}
+
+	// access-token is valid for 1 hour (by default)
+	// and the issued refresh token is valid for 90 days
+	// ms sends a new refresh token for each call back which again is 90 days valid
 	if saveToken != nil {
 		saveToken(newToken)
 	}

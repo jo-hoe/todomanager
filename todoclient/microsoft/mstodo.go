@@ -53,7 +53,7 @@ type msOdataDateTime struct {
 	DateTime string `json:"dateTime,omitempty" examples:"2020-08-25T04:00:00.0000000"`
 }
 
-func NewMSToDo(client *http.Client) *MSToDo { // add config store here
+func NewMSToDo(client *http.Client) *MSToDo {
 	mstodo := &MSToDo{
 		client:    client,
 		taskCache: make(map[string]msTask),
