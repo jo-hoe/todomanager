@@ -16,10 +16,11 @@ func TestBeforeText_Emojify(t *testing.T) {
 		stringMap map[string][]string
 	}
 	tests := []struct {
-		name     string
-		strategy *BeforeText
-		args     args
-		want     string
+		name          string
+		strategy      *BeforeText
+		args          args
+		output        string
+		wasEmojiAdded int
 	}{
 		{
 			name:     "empty case",
@@ -28,7 +29,8 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "",
 				stringMap: dummyStringMap(),
 			},
-			want: "",
+			output:        "",
+			wasEmojiAdded: 0,
 		}, {
 			name:     "default case",
 			strategy: &BeforeText{},
@@ -36,7 +38,8 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "my heart will go on",
 				stringMap: dummyStringMap(),
 			},
-			want: "❤ my heart will go on",
+			output:        "❤ my heart will go on",
+			wasEmojiAdded: 1,
 		}, {
 			name:     "case sensitiv case",
 			strategy: &BeforeText{},
@@ -44,7 +47,8 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "my Heart will go on",
 				stringMap: dummyStringMap(),
 			},
-			want: "❤ my Heart will go on",
+			output:        "❤ my Heart will go on",
+			wasEmojiAdded: 1,
 		}, {
 			name:     "two findings",
 			strategy: &BeforeText{},
@@ -52,7 +56,8 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "my heart in banana",
 				stringMap: dummyStringMap(),
 			},
-			want: "❤🍌 my heart in banana",
+			output:        "❤🍌 my heart in banana",
+			wasEmojiAdded: 2,
 		}, {
 			name:     "duplicate findings",
 			strategy: &BeforeText{},
@@ -60,7 +65,8 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "heart my heart",
 				stringMap: dummyStringMap(),
 			},
-			want: "❤❤ heart my heart",
+			output:        "❤❤ heart my heart",
+			wasEmojiAdded: 2,
 		}, {
 			name:     "not matches",
 			strategy: &BeforeText{},
@@ -68,13 +74,18 @@ func TestBeforeText_Emojify(t *testing.T) {
 				input:     "Kroxldyphivc is hard to spell",
 				stringMap: dummyStringMap(),
 			},
-			want: "Kroxldyphivc is hard to spell",
+			output:        "Kroxldyphivc is hard to spell",
+			wasEmojiAdded: 0,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.strategy.Emojify(tt.args.input, tt.args.stringMap); got != tt.want {
-				t.Errorf("BeforeText.Emojify() = %v, want %v", got, tt.want)
+			got, got1 := tt.strategy.Emojify(tt.args.input, tt.args.stringMap)
+			if got != tt.output {
+				t.Errorf("BeforeText.Emojify() got = %v, want %v", got, tt.output)
+			}
+			if got1 != tt.wasEmojiAdded {
+				t.Errorf("BeforeText.Emojify() got1 = %v, want %v", got1, tt.wasEmojiAdded)
 			}
 		})
 	}

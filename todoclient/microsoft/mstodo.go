@@ -3,6 +3,7 @@ package microsoft
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -25,27 +26,31 @@ type msTask struct {
 	ListID       string
 }
 
-type msLists struct {
-	OdataContext  string        `json:"@odata.context"`
-	OdataNextlink string        `json:"@odata.nextLink,omitempty"`
-	Value         []listDetails `json:"value"`
+type msOdataLists struct {
+	OdataContext  string               `json:"@odata.context"`
+	OdataNextlink string               `json:"@odata.nextLink,omitempty"`
+	Value         []msOdataListDetails `json:"value"`
 }
 
-type listDetails struct {
+type msOdataListDetails struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"displayName"`
 }
 
-type msTasks struct {
-	OdataNextlink string `json:"@odata.nextLink,omitempty"`
-	Value         []struct {
-		DueDateTime struct {
-			DateTime string `json:"dateTime" examples:"2020-08-25T04:00:00.0000000"`
-		} `json:"dueDateTime"`
-		ID               string    `json:"id"`
-		Title            string    `json:"title"`
-		CreationDateTime time.Time `json:"createdDateTime"`
-	} `json:"value"`
+type msOdataTasks struct {
+	OdataNextlink string        `json:"@odata.nextLink,omitempty"`
+	Value         []msOdataTask `json:"value"`
+}
+
+type msOdataTask struct {
+	DueDateTime      *msOdataDateTime `json:"dueDateTime,omitempty"`
+	ID               string           `json:"id,omitempty"`
+	Title            string           `json:"title,omitempty"`
+	CreationDateTime *time.Time       `json:"createdDateTime,omitempty"`
+}
+
+type msOdataDateTime struct {
+	DateTime string `json:"dateTime,omitempty" examples:"2020-08-25T04:00:00.0000000"`
 }
 
 func NewMSToDo(client *http.Client) *MSToDo { // add config store here
@@ -94,16 +99,28 @@ func (msToDo *MSToDo) processChildren(listId string, tasksInList []msTask) (task
 }
 
 func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
-	if len(msToDo.taskCache) == 0 {
+	// check if items id is known in cache and the list id can therefore be retrieved
+	if _, ok := msToDo.taskCache[task.ID]; !ok {
 		msToDo.GetAllTasks()
 	}
-
 	msTask := msToDo.taskCache[task.ID]
 	listId := msTask.ListID
 
-	payload, _ := json.Marshal(msTask)
-	req, _ := http.NewRequest(http.MethodPut, listURL+listId+"/tasks/"+task.ID, bytes.NewBuffer(payload))
-	_, err := msToDo.client.Do(req)
+	payload := msOdataTask{
+		Title: task.Title,
+	}
+	if !task.DueDate.IsZero() {
+		msTask.DueDate = task.DueDate
+	}
+
+	jsonPayload, _ := json.Marshal(payload)
+	req, _ := http.NewRequest(http.MethodPut, listURL+listId+"/tasks/"+task.ID, bytes.NewBuffer(jsonPayload))
+	req.Header.Add("Content-Type", "application/json")
+	resp, err := msToDo.client.Do(req)
+
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("%+v", resp.Status)
+	}
 
 	return err
 }
@@ -117,19 +134,25 @@ func (msToDo *MSToDo) getChildrenMSTasks(parentId string) []msTask {
 	timeDueDateLayout := "2006-01-02T15:04:05.9999999" // this weird MS format is not used consistently in JSON object
 	url := listURL + parentId + "/tasks"
 	for url != "" {
-		tasks := msTasks{}
+		tasks := msOdataTasks{}
 		msToDo.getData(url, &tasks)
 
 		for _, task := range tasks.Value {
-			deserializedTime, err := time.Parse(timeDueDateLayout, task.DueDateTime.DateTime)
-			if err != nil {
-				deserializedTime = time.Time{}
+			dueDate := time.Time{}
+			if task.DueDateTime != nil {
+				deserializedTime, err := time.Parse(timeDueDateLayout, task.DueDateTime.DateTime)
+				if err == nil {
+					dueDate = deserializedTime
+				} else {
+					dueDate = time.Time{}
+				}
 			}
 			result = append(result, msTask{
 				ID:           task.ID,
 				DisplayName:  task.Title,
-				DueDate:      deserializedTime,
-				CreationDate: task.CreationDateTime,
+				DueDate:      dueDate,
+				CreationDate: *task.CreationDateTime,
+				ListID:       parentId,
 			})
 		}
 		url = tasks.OdataNextlink
@@ -137,11 +160,11 @@ func (msToDo *MSToDo) getChildrenMSTasks(parentId string) []msTask {
 	return result
 }
 
-func (msToDo *MSToDo) getTaskLists() msLists {
-	lists := msLists{}
+func (msToDo *MSToDo) getTaskLists() msOdataLists {
+	lists := msOdataLists{}
 	url := listURL
 	for url != "" {
-		tmpList := msLists{}
+		tmpList := msOdataLists{}
 		msToDo.getData(listURL, &tmpList)
 		lists.Value = append(lists.Value, tmpList.Value...)
 		url = lists.OdataNextlink

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log"
 
@@ -14,6 +15,10 @@ import (
 )
 
 func main() {
+	var listId string
+	flag.StringVar(&listId, "listId", "", "Id of the list which will be modified")
+	flag.Parse()
+
 	provider := configuration.EnvironmentConfigProvider{}
 	clientCredentials, err := provider.GetConfig("clientCredentials")
 	logError(err)
@@ -26,7 +31,7 @@ func main() {
 	logError(err)
 	httpClient := microsoft.NewClient(msClientConfig, saveToken)
 	todo := microsoft.NewMSToDo(httpClient)
-	emojify(todo, "AQMkADAwATY3ZmYAZS1jNzk1LWE1MDYtMDACLTAwCgAuAAADDk4oD9Cnukac1z0nu-lhqAEAsBrR7ADzpkyKMc-OkP7jggAEgz_m7gAAAA==")
+	emojify(todo, listId)
 }
 
 func logError(err error) {
@@ -46,7 +51,14 @@ func emojify(todoclient todoclient.ToDoClient, parentItem string) {
 
 	for _, item := range items {
 		if !emojifier.HasEmoji(item.Title) {
-			log.Printf("Before '%s' After '%s'", item.Title, emojifier.Emojify(item.Title))
+			emojifiedTitle, insertedEmojis := emojifier.Emojify(item.Title)
+			item.Title = emojifiedTitle
+			if insertedEmojis > 0 {
+				err := todoclient.UpdateTask(item)
+				if err != nil {
+					log.Fatalf("error during task update '%v'", err)
+				}
+			}
 		}
 	}
 }

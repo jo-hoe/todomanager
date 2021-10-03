@@ -7,8 +7,8 @@ import (
 // MockStrategy adds emoji to text
 type MockStrategy struct{}
 
-func (mock *MockStrategy) Emojify(input string, stringMap map[string][]string) (output string) {
-	return input + "mock"
+func (mock *MockStrategy) Emojify(input string, stringMap map[string][]string) (output string, insertedEmojis int) {
+	return input + "mock", 0
 }
 
 func createEmojifier() (service *Emojifier) {
@@ -51,25 +51,25 @@ func TestEmojifier_Emojify(t *testing.T) {
 	service := createEmojifier()
 
 	input := "heart"
-	output := service.Emojify(input)
+	output, _ := service.Emojify(input)
 	if output == input {
 		t.Errorf("emoji was not inserted for 'heart'")
 	}
 
 	input = "Heart"
-	output = service.Emojify(input)
+	output, _ = service.Emojify(input)
 	if output == input {
 		t.Errorf("emoji was not inserted for 'Heart'")
 	}
 
 	input = "heart"
-	output = service.Emojify(input + "y")
+	output, _ = service.Emojify(input + "y")
 	if output == input {
 		t.Errorf("emoji was insert but should not have been")
 	}
 
 	input = "❤ heart"
-	output = service.Emojify(input)
+	output, _ = service.Emojify(input)
 	if output == input {
 		t.Errorf("no additional emoji has been inserted")
 	}

@@ -48,7 +48,7 @@ func (emojifier *Emojifier) HasEmoji(text string) bool {
 }
 
 // Emojify insert an emoji
-func (emojifier *Emojifier) Emojify(text string) string {
+func (emojifier *Emojifier) Emojify(text string) (output string, insertedEmojis int) {
 	return emojifier.strategy.Emojify(text, emojifier.emojiMap)
 }
 
@@ -75,7 +75,10 @@ func createMapFromLocalFile() map[string][]string {
 	var result map[string][]string
 
 	// Unmarshal or Decode the JSON to the interface.
-	json.Unmarshal([]byte(emojisource), &result)
+	err := json.Unmarshal([]byte(emojisource), &result)
+	if err != nil {
+		log.Fatalf("Could not convert emoji JSON %v", err)
+	}
 
 	return result
 }
