@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	todoclient ".."
+	"github.com/jo-hoe/todomanager/todoclient"
 )
 
 const listURL = "https://graph.microsoft.com/v1.0/me/todo/lists/"

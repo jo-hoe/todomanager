@@ -1,7 +1,7 @@
 package emoji
 
 import (
-	"../emoji/emojistrategy"
+	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 )
 
 // Emojifier adds emoji to text

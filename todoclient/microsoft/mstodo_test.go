@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	todoclient ".."
+	"github.com/jo-hoe/todomanager/todoclient"
 )
 
 // RoundTripFunc .
