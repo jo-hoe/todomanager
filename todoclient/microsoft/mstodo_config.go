@@ -10,9 +10,13 @@ import (
 )
 
 type MSClientConfig struct {
-	ClientId     string
-	ClientSecret string
-	Token        MsOAuthToken
+	ClientCredentials MSClientCredentials
+	Token             MsOAuthToken
+}
+
+type MSClientCredentials struct {
+	ClientId     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret"`
 }
 
 type MsOAuthToken struct {
@@ -26,8 +30,8 @@ type MsOAuthToken struct {
 
 func NewClient(config MSClientConfig, saveToken func(token *oauth2.Token)) *http.Client {
 	var oauthConfig = oauth2.Config{
-		ClientID:     config.ClientId,
-		ClientSecret: config.ClientSecret,
+		ClientID:     config.ClientCredentials.ClientId,
+		ClientSecret: config.ClientCredentials.ClientSecret,
 		Scopes:       []string{"openid offline_access tasks.readwrite"},
 		RedirectURL:  "https://localhost/login/authorized",
 		Endpoint: oauth2.Endpoint{

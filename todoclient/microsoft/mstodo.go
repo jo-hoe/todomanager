@@ -56,14 +56,14 @@ func NewMSToDo(client *http.Client) *MSToDo { // add config store here
 
 // GetAllTask returns all tasks.
 // Items will be kepted in a volatile RAM
-func (msToDo *MSToDo) GetAllTask() (tasks []todoclient.ToDoTask) {
+func (msToDo *MSToDo) GetAllTasks() (tasks []todoclient.ToDoTask) {
 	taskLists := msToDo.getTaskLists()
 
 	result := make([]todoclient.ToDoTask, 0)
 	msToDo.taskCache = make(map[string]msTask)
 
 	for _, taskList := range taskLists.Value {
-		tasksInList := msToDo.getTasksForList(taskList.ID)
+		tasksInList := msToDo.GetChildrenTasks(taskList.ID)
 
 		for _, task := range tasksInList {
 			task.ListID = taskList.ID
@@ -84,7 +84,7 @@ func (msToDo *MSToDo) GetAllTask() (tasks []todoclient.ToDoTask) {
 
 func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	if len(msToDo.taskCache) == 0 {
-		msToDo.GetAllTask()
+		msToDo.GetAllTasks()
 	}
 
 	msTask := msToDo.taskCache[task.ID]
@@ -97,10 +97,10 @@ func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	return err
 }
 
-func (msToDo *MSToDo) getTasksForList(listID string) []msTask {
+func (msToDo *MSToDo) GetChildrenTasks(parentId string) []msTask {
 	result := []msTask{}
 	timeDueDateLayout := "2006-01-02T15:04:05.9999999" // this weird MS format is not used consistently in JSON object
-	url := listURL + listID + "/tasks"
+	url := listURL + parentId + "/tasks"
 	for url != "" {
 		tasks := msTasks{}
 		msToDo.getData(url, &tasks)

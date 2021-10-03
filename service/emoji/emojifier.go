@@ -1,7 +1,7 @@
-package service
+package emoji
 
 import (
-	"../service/emojistrategy"
+	"../emoji/emojistrategy"
 )
 
 // Emojifier adds emoji to text

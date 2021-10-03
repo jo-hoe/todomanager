@@ -31,7 +31,7 @@ func TestMSToDo_GetAllTask(t *testing.T) {
 
 	api := NewMSToDo(client)
 
-	tasks := api.GetAllTask()
+	tasks := api.GetAllTasks()
 	if len(tasks) != 6 {
 		t.Errorf("Expected 6 but found %d tasks", len(tasks))
 	}
@@ -42,7 +42,7 @@ func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	testTime := time.Date(1990, time.Month(1), 1, 1, 1, 0, 0, time.UTC)
 	api := NewMSToDo(client)
 
-	tasks := api.GetAllTask()
+	tasks := api.GetAllTasks()
 
 	task := tasks[0]
 
