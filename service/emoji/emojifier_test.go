@@ -103,3 +103,11 @@ func TestEmojifier_NewDefaultEmojifier(t *testing.T) {
 		t.Errorf("expected to find more than 2 items but found %d", len(emojifier.emojiMap))
 	}
 }
+
+func TestEmojifier_NewDefaultEmojifier_StringMap(t *testing.T) {
+	emojifier := NewDefaultEmojifier(&MockStrategy{})
+
+	if len(emojifier.getStringMap()) < 2 {
+		t.Errorf("expected to find more than 2 items but found %d", len(emojifier.emojiMap))
+	}
+}
