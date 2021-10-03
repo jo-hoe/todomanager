@@ -1,8 +1,15 @@
 package emoji
 
 import (
+	_ "embed"
+	"encoding/json"
+	"log"
+
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 )
+
+//go:embed emojisource.json
+var emojisource string
 
 // Emojifier adds emoji to text
 type Emojifier struct {
@@ -20,22 +27,29 @@ func NewEmojifier(emojiMap map[string][]string, strategy emojistrategy.EmojifySt
 	}
 }
 
+// NewEmojifier initializes Emojifier
+func NewDefaultEmojifier(strategy emojistrategy.EmojifyStrategy) *Emojifier {
+	return &Emojifier{
+		emojiMap:  createMapFromLocalFile(),
+		strategy:  strategy,
+		stringMap: nil,
+	}
+}
+
 // HasEmoji returns true if text contains an emoji, false otherwise
-func (emojifier *Emojifier) hasEmoji(text string) bool {
+func (emojifier *Emojifier) HasEmoji(text string) bool {
 	for _, char := range text {
-		if _, contains := emojifier.emojiMap[string(char)]; contains {
+		if value, contains := emojifier.getStringMap()[string(char)]; contains {
+			log.Printf("%v", value)
 			return true
 		}
 	}
 	return false
 }
 
-// Emojify insert an emoji if text not already containing one
+// Emojify insert an emoji
 func (emojifier *Emojifier) Emojify(text string) string {
-	if !emojifier.hasEmoji(text) {
-		return emojifier.strategy.Emojify(text, emojifier.getStringMap())
-	}
-	return text
+	return emojifier.strategy.Emojify(text, emojifier.emojiMap)
 }
 
 // getStringMap returns a map containing emojies for words.
@@ -53,4 +67,15 @@ func (emojifier *Emojifier) getStringMap() map[string]string {
 		}
 	}
 	return emojifier.stringMap
+}
+
+// creates an emoji hashmap from a local file
+func createMapFromLocalFile() map[string][]string {
+	// Declared an empty map interface
+	var result map[string][]string
+
+	// Unmarshal or Decode the JSON to the interface.
+	json.Unmarshal([]byte(emojisource), &result)
+
+	return result
 }

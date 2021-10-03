@@ -26,12 +26,14 @@ type msTask struct {
 }
 
 type msLists struct {
-	OdataContext  string `json:"@odata.context"`
-	OdataNextlink string `json:"@odata.nextLink,omitempty"`
-	Value         []struct {
-		ID          string `json:"id"`
-		DisplayName string `json:"displayName"`
-	} `json:"value"`
+	OdataContext  string        `json:"@odata.context"`
+	OdataNextlink string        `json:"@odata.nextLink,omitempty"`
+	Value         []listDetails `json:"value"`
+}
+
+type listDetails struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"displayName"`
 }
 
 type msTasks struct {
@@ -63,20 +65,29 @@ func (msToDo *MSToDo) GetAllTasks() (tasks []todoclient.ToDoTask) {
 	msToDo.taskCache = make(map[string]msTask)
 
 	for _, taskList := range taskLists.Value {
-		tasksInList := msToDo.GetChildrenTasks(taskList.ID)
+		tasksInList := msToDo.getChildrenMSTasks(taskList.ID)
+		msTasks := msToDo.processChildren(taskList.ID, tasksInList)
+		result = append(result, msTasks...)
+	}
 
-		for _, task := range tasksInList {
-			task.ListID = taskList.ID
+	return result
+}
 
-			result = append(result, todoclient.ToDoTask{
-				ID:           task.ID,
-				Title:        task.DisplayName,
-				DueDate:      task.DueDate,
-				CreationTime: task.CreationDate,
-			})
+// Converts items to OData items to generic ToDoTasks and updates the internal cache
+func (msToDo *MSToDo) processChildren(listId string, tasksInList []msTask) (tasks []todoclient.ToDoTask) {
+	result := make([]todoclient.ToDoTask, 0)
 
-			msToDo.taskCache[task.ID] = task
-		}
+	for _, task := range tasksInList {
+		task.ListID = listId
+
+		result = append(result, todoclient.ToDoTask{
+			ID:           task.ID,
+			Title:        task.DisplayName,
+			DueDate:      task.DueDate,
+			CreationTime: task.CreationDate,
+		})
+
+		msToDo.taskCache[task.ID] = task
 	}
 
 	return result
@@ -97,7 +108,11 @@ func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	return err
 }
 
-func (msToDo *MSToDo) GetChildrenTasks(parentId string) []msTask {
+func (msToDo *MSToDo) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask) {
+	return msToDo.processChildren(parentId, msToDo.getChildrenMSTasks(parentId))
+}
+
+func (msToDo *MSToDo) getChildrenMSTasks(parentId string) []msTask {
 	result := []msTask{}
 	timeDueDateLayout := "2006-01-02T15:04:05.9999999" // this weird MS format is not used consistently in JSON object
 	url := listURL + parentId + "/tasks"

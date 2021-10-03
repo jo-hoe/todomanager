@@ -2,17 +2,18 @@ package emojistrategy
 
 import "testing"
 
-func dummyStringMap() map[string]string {
-	return map[string]string{
-		"heart":  "❤",
-		"banana": "🍌",
-	}
+func dummyStringMap() map[string][]string {
+	result := make(map[string][]string)
+
+	result["heart"] = []string{"❤", "🍅"}
+	result["banana"] = []string{"🍌"}
+	return result
 }
 
 func TestBeforeText_Emojify(t *testing.T) {
 	type args struct {
 		input     string
-		stringMap map[string]string
+		stringMap map[string][]string
 	}
 	tests := []struct {
 		name     string
@@ -36,6 +37,14 @@ func TestBeforeText_Emojify(t *testing.T) {
 				stringMap: dummyStringMap(),
 			},
 			want: "❤ my heart will go on",
+		}, {
+			name:     "case sensitiv case",
+			strategy: &BeforeText{},
+			args: args{
+				input:     "my Heart will go on",
+				stringMap: dummyStringMap(),
+			},
+			want: "❤ my Heart will go on",
 		}, {
 			name:     "two findings",
 			strategy: &BeforeText{},

@@ -3,7 +3,6 @@ import json
 import argparse
 
 parser = argparse.ArgumentParser()
-parser.add_argument("-u", "--user_id")
 parser.add_argument("-t", "--token")
 args = parser.parse_args()
 
