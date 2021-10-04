@@ -1,7 +1,11 @@
 package todoist
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/jo-hoe/todomanager/todoclient"
@@ -12,17 +16,18 @@ type TodoistClient struct {
 }
 
 type TodoistTask struct {
-	ID        int64      `json:"id"`
-	ProjectID int64      `json:"project_id"`
-	Content   string     `json:"content"`
-	Created   time.Time  `json:"created" examples:"2020-04-06T07:31:55Z"`
-	Due       TodoistDue `json:"due,omitempty"`
-	URL       string     `json:"url"`
+	ID      uint64      `json:"id,omitempty"`
+	Content string      `json:"content,omitempty"`
+	Created time.Time   `json:"created,omitempty" examples:"2020-04-06T07:31:55Z"`
+	Due     *TodoistDue `json:"due,omitempty"`
 }
 
 type TodoistDue struct {
 	Date string `json:"date,omitempty" examples:"2021-11-08"`
 }
+
+var todoistURL = "https://api.todoist.com/rest/v1/tasks"
+var timeDueDateLayout = "2006-01-02"
 
 func NewTodoistClient(httpClient *http.Client) *TodoistClient {
 	client := &TodoistClient{
@@ -32,15 +37,103 @@ func NewTodoistClient(httpClient *http.Client) *TodoistClient {
 }
 
 func (client *TodoistClient) GetAllTasks() (tasks []todoclient.ToDoTask, err error) {
-	//client.httpClient.Get("https://api.todoist.com/rest/v1/tasks")
-
-	return nil, nil
+	return client.getTasks(nil)
 }
 
 func (client *TodoistClient) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask, err error) {
-	return nil, nil
+	return client.getTasks(&parentId)
+}
+
+func (client *TodoistClient) getTasks(parentId *string) (tasks []todoclient.ToDoTask, err error) {
+	todoistTasks := make([]TodoistTask, 0)
+
+	url := todoistURL
+	if parentId != nil {
+		url = url + *parentId
+	}
+
+	err = client.getData(url, &todoistTasks)
+	if err != nil {
+		return nil, err
+	}
+
+	tasks = make([]todoclient.ToDoTask, 0)
+	for _, task := range todoistTasks {
+		convertedTask, err := convertToToDoTask(task)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, *convertedTask)
+	}
+
+	return tasks, nil
 }
 
 func (client *TodoistClient) UpdateTask(task todoclient.ToDoTask) error {
+	payload, err := convertTodoistTask(task)
+	if err != nil {
+		return err
+	}
+
+	jsonPayload, _ := json.Marshal(payload)
+	resp, err := client.httpClient.Post(todoistURL+task.ID, "application/json", bytes.NewBuffer(jsonPayload))
+	if resp.StatusCode != 204 {
+		return fmt.Errorf("%+v", resp.Status)
+	}
+
+	return err
+}
+
+func (client *TodoistClient) getData(url string, data interface{}) error {
+	resp, err := client.httpClient.Get(url)
+	if err != nil {
+		return fmt.Errorf("error after GET call:%s", err.Error())
+	}
+	defer resp.Body.Close()
+	decoder := json.NewDecoder(resp.Body)
+	err = decoder.Decode(&data)
+	if err != nil {
+		return fmt.Errorf("could not decode data :%v", err)
+	}
+
 	return nil
+}
+
+func convertToToDoTask(task TodoistTask) (*todoclient.ToDoTask, error) {
+	dueDate := time.Time{}
+	if task.Due != nil {
+		deserializedTime, err := time.Parse(timeDueDateLayout, task.Due.Date)
+		if err == nil {
+			dueDate = deserializedTime
+		} else {
+			dueDate = time.Time{}
+		}
+	}
+	result := todoclient.ToDoTask{
+		ID:           strconv.FormatUint(task.ID, 10),
+		Title:        task.Content,
+		DueDate:      dueDate,
+		CreationTime: task.Created,
+	}
+	return &result, nil
+}
+
+// converts but does not convert creation date
+func convertTodoistTask(task todoclient.ToDoTask) (*TodoistTask, error) {
+	id, err := strconv.ParseUint(string(task.ID), 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	result := TodoistTask{
+		ID:      id,
+		Content: task.Title,
+	}
+
+	if !task.CreationTime.IsZero() {
+		result.Due = &TodoistDue{
+			Date: task.DueDate.Format(timeDueDateLayout),
+		}
+	}
+
+	return &result, nil
 }
