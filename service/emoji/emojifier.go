@@ -39,8 +39,7 @@ func NewDefaultEmojifier(strategy emojistrategy.EmojifyStrategy) *Emojifier {
 // HasEmoji returns true if text contains an emoji, false otherwise
 func (emojifier *Emojifier) HasEmoji(text string) bool {
 	for _, char := range text {
-		if value, contains := emojifier.getStringMap()[string(char)]; contains {
-			log.Printf("%v", value)
+		if _, contains := emojifier.getStringMap()[string(char)]; contains {
 			return true
 		}
 	}
