@@ -11,18 +11,21 @@ import (
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 	"github.com/jo-hoe/todomanager/todoclient"
 	"github.com/jo-hoe/todomanager/todoclient/microsoft"
+	"github.com/jo-hoe/todomanager/todoclient/todoist"
 	"golang.org/x/oauth2"
 )
 
 func main() {
 	var listId string
+	var projectId string
 	flag.StringVar(&listId, "listId", "", "Id of the list which will be modified")
+	flag.StringVar(&projectId, "projectId", "", "Id of the project which will be modified")
 	flag.Parse()
 
 	provider := configuration.EnvironmentConfigProvider{}
-	clientCredentials, err := provider.GetConfig("clientCredentials")
+	clientCredentials, err := provider.GetConfig("msclientCredentials")
 	logError(err)
-	token, err := provider.GetConfig("token")
+	token, err := provider.GetConfig("mstoken")
 	logError(err)
 	msClientConfig := microsoft.MSClientConfig{}
 	err = json.Unmarshal([]byte(fmt.Sprintf("%v", token)), &msClientConfig.Token)
@@ -32,6 +35,13 @@ func main() {
 	httpClient := microsoft.NewClient(msClientConfig, saveToken)
 	todo := microsoft.NewMSToDo(httpClient)
 	emojify(todo, listId)
+
+	provider = configuration.EnvironmentConfigProvider{}
+	token, err = provider.GetConfig("todoistToken")
+	logError(err)
+	httpClient = todoist.NewHttpClient(fmt.Sprintf("%v", token))
+	todoistClient := todoist.NewTodoistClient(httpClient)
+	emojify(todoistClient, projectId)
 }
 
 func logError(err error) {

@@ -49,7 +49,7 @@ func (client *TodoistClient) getTasks(parentId *string) (tasks []todoclient.ToDo
 
 	url := todoistURL
 	if parentId != nil {
-		url = url + *parentId
+		url = url + "?project_id=" + *parentId
 	}
 
 	err = client.getData(url, &todoistTasks)
@@ -76,7 +76,7 @@ func (client *TodoistClient) UpdateTask(task todoclient.ToDoTask) error {
 	}
 
 	jsonPayload, _ := json.Marshal(payload)
-	resp, err := client.httpClient.Post(todoistURL+task.ID, "application/json", bytes.NewBuffer(jsonPayload))
+	resp, err := client.httpClient.Post(todoistURL+"/"+task.ID, "application/json", bytes.NewBuffer(jsonPayload))
 	if resp.StatusCode != 204 {
 		return fmt.Errorf("%+v", resp.Status)
 	}
@@ -88,6 +88,9 @@ func (client *TodoistClient) getData(url string, data interface{}) error {
 	resp, err := client.httpClient.Get(url)
 	if err != nil {
 		return fmt.Errorf("error after GET call:%s", err.Error())
+	}
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("did not get a 200 response but found: %s", resp.Status)
 	}
 	defer resp.Body.Close()
 	decoder := json.NewDecoder(resp.Body)
