@@ -31,9 +31,12 @@ func TestMSToDo_GetAllTask(t *testing.T) {
 
 	api := NewMSToDo(client)
 
-	tasks := api.GetAllTasks()
+	tasks, err := api.GetAllTasks()
 	if len(tasks) != 6 {
 		t.Errorf("Expected 6 but found %d tasks", len(tasks))
+	}
+	if err != nil {
+		t.Errorf("Found error: '%v'", err)
 	}
 }
 
@@ -42,9 +45,12 @@ func TestMSToDo_GetChildrenTasks(t *testing.T) {
 
 	api := NewMSToDo(client)
 
-	tasks := api.GetChildrenTasks("xyz")
+	tasks, err := api.GetChildrenTasks("xyz")
 	if len(tasks) != 3 {
 		t.Errorf("Expected 3 but found %d tasks", len(tasks))
+	}
+	if err != nil {
+		t.Errorf("Found error: '%v'", err)
 	}
 }
 
@@ -53,7 +59,7 @@ func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	testTime := time.Date(1990, time.Month(1), 1, 1, 1, 0, 0, time.UTC)
 	api := NewMSToDo(client)
 
-	tasks := api.GetAllTasks()
+	tasks, err := api.GetAllTasks()
 
 	task := tasks[0]
 
@@ -68,6 +74,9 @@ func TestMSToDo_GetAllTask_CheckSerialization(t *testing.T) {
 	}
 	if testTime.After(task.CreationTime) {
 		t.Errorf("CreationTime has unexpected value %s", task.CreationTime)
+	}
+	if err != nil {
+		t.Errorf("Found error: '%v'", err)
 	}
 }
 

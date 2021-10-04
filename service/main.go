@@ -45,7 +45,10 @@ func saveToken(token *oauth2.Token) {
 }
 
 func emojify(todoclient todoclient.ToDoClient, parentItem string) {
-	items := todoclient.GetChildrenTasks(parentItem)
+	items, err := todoclient.GetChildrenTasks(parentItem)
+	if err != nil {
+		log.Fatalf("error during task update '%v'", err)
+	}
 
 	emojifier := emoji.NewDefaultEmojifier(&emojistrategy.BeforeText{})
 

@@ -12,7 +12,7 @@ type ToDoTask struct {
 }
 
 type ToDoClient interface {
-	GetAllTasks() (tasks []ToDoTask)
-	GetChildrenTasks(parentId string) (tasks []ToDoTask)
+	GetAllTasks() (tasks []ToDoTask, err error)
+	GetChildrenTasks(parentId string) (tasks []ToDoTask, err error)
 	UpdateTask(task ToDoTask) error
 }

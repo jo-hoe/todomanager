@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"time"
 
@@ -63,19 +62,25 @@ func NewMSToDo(client *http.Client) *MSToDo {
 
 // GetAllTask returns all tasks.
 // Items will be kepted in a volatile RAM
-func (msToDo *MSToDo) GetAllTasks() (tasks []todoclient.ToDoTask) {
-	taskLists := msToDo.getTaskLists()
+func (msToDo *MSToDo) GetAllTasks() (tasks []todoclient.ToDoTask, err error) {
+	taskLists, err := msToDo.getTaskLists()
+	if err != nil {
+		return nil, err
+	}
 
 	result := make([]todoclient.ToDoTask, 0)
 	msToDo.taskCache = make(map[string]msTask)
 
 	for _, taskList := range taskLists.Value {
-		tasksInList := msToDo.getChildrenMSTasks(taskList.ID)
+		tasksInList, err := msToDo.getChildrenMSTasks(taskList.ID)
+		if err != nil {
+			return nil, err
+		}
 		msTasks := msToDo.processChildren(taskList.ID, tasksInList)
 		result = append(result, msTasks...)
 	}
 
-	return result
+	return result, nil
 }
 
 // Converts items to OData items to generic ToDoTasks and updates the internal cache
@@ -101,7 +106,10 @@ func (msToDo *MSToDo) processChildren(listId string, tasksInList []msTask) (task
 func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	// check if items id is known in cache and the list id can therefore be retrieved
 	if _, ok := msToDo.taskCache[task.ID]; !ok {
-		msToDo.GetAllTasks()
+		_, err := msToDo.GetAllTasks()
+		if err != nil {
+			return err
+		}
 	}
 	msTask := msToDo.taskCache[task.ID]
 	listId := msTask.ListID
@@ -125,17 +133,24 @@ func (msToDo *MSToDo) UpdateTask(task todoclient.ToDoTask) error {
 	return err
 }
 
-func (msToDo *MSToDo) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask) {
-	return msToDo.processChildren(parentId, msToDo.getChildrenMSTasks(parentId))
+func (msToDo *MSToDo) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask, err error) {
+	childerenTasks, err := msToDo.getChildrenMSTasks(parentId)
+	if err != nil {
+		return nil, err
+	}
+	return msToDo.processChildren(parentId, childerenTasks), nil
 }
 
-func (msToDo *MSToDo) getChildrenMSTasks(parentId string) []msTask {
+func (msToDo *MSToDo) getChildrenMSTasks(parentId string) ([]msTask, error) {
 	result := []msTask{}
 	timeDueDateLayout := "2006-01-02T15:04:05.9999999" // this weird MS format is not used consistently in JSON object
 	url := listURL + parentId + "/tasks"
 	for url != "" {
 		tasks := msOdataTasks{}
-		msToDo.getData(url, &tasks)
+		err := msToDo.getData(url, &tasks)
+		if err != nil {
+			return nil, err
+		}
 
 		for _, task := range tasks.Value {
 			dueDate := time.Time{}
@@ -157,30 +172,35 @@ func (msToDo *MSToDo) getChildrenMSTasks(parentId string) []msTask {
 		}
 		url = tasks.OdataNextlink
 	}
-	return result
+	return result, nil
 }
 
-func (msToDo *MSToDo) getTaskLists() msOdataLists {
+func (msToDo *MSToDo) getTaskLists() (*msOdataLists, error) {
 	lists := msOdataLists{}
 	url := listURL
 	for url != "" {
 		tmpList := msOdataLists{}
-		msToDo.getData(listURL, &tmpList)
+		err := msToDo.getData(listURL, &tmpList)
+		if err != nil {
+			return nil, err
+		}
 		lists.Value = append(lists.Value, tmpList.Value...)
 		url = lists.OdataNextlink
 	}
-	return lists
+	return &lists, nil
 }
 
-func (msToDo *MSToDo) getData(url string, data interface{}) {
+func (msToDo *MSToDo) getData(url string, data interface{}) error {
 	resp, err := msToDo.client.Get(url)
 	if err != nil {
-		log.Printf("Error after GET call:%s", err.Error())
+		return fmt.Errorf("error after GET call:%s", err.Error())
 	}
 	defer resp.Body.Close()
 	decoder := json.NewDecoder(resp.Body)
 	err = decoder.Decode(&data)
 	if err != nil {
-		log.Printf("Could not decode data :%v", err)
+		return fmt.Errorf("could not decode data :%v", err)
 	}
+
+	return nil
 }

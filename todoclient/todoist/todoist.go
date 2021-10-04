@@ -31,12 +31,14 @@ func NewTodoistClient(httpClient *http.Client) *TodoistClient {
 	return client
 }
 
-func (client *TodoistClient) GetAllTasks() (tasks []todoclient.ToDoTask) {
-	return nil
+func (client *TodoistClient) GetAllTasks() (tasks []todoclient.ToDoTask, err error) {
+	//client.httpClient.Get("https://api.todoist.com/rest/v1/tasks")
+
+	return nil, nil
 }
 
-func (client *TodoistClient) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask) {
-	return nil
+func (client *TodoistClient) GetChildrenTasks(parentId string) (tasks []todoclient.ToDoTask, err error) {
+	return nil, nil
 }
 
 func (client *TodoistClient) UpdateTask(task todoclient.ToDoTask) error {
