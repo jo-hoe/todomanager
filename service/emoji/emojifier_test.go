@@ -12,9 +12,13 @@ func (mock *MockStrategy) Emojify(input string, stringMap map[string][]string) (
 }
 
 func createEmojifier() (service *Emojifier) {
-	emojis := []string{"❤", "♥"}
 	emojiMap := make(map[string][]string)
-	emojiMap["heart"] = emojis
+	heartEmojis := []string{"❤", "♥"}
+	letterEmoji := []string{"Ⓜ️"}
+	candleEmoji := []string{"🕯️"}
+	emojiMap["heart"] = heartEmojis
+	emojiMap["M"] = letterEmoji
+	emojiMap["candle"] = candleEmoji
 
 	service = NewEmojifier(emojiMap, &MockStrategy{})
 	return service
@@ -37,6 +41,16 @@ func TestEmojifier_HasEmoji(t *testing.T) {
 	}
 
 	test = "hello ❤"
+	if !service.HasEmoji(test) {
+		t.Errorf("Did not find emoji in: " + test)
+	}
+
+	test = "🕯️"
+	if !service.HasEmoji(test) {
+		t.Errorf("Did not find emoji in: " + test)
+	}
+
+	test = "Ⓜ️ test the M"
 	if !service.HasEmoji(test) {
 		t.Errorf("Did not find emoji in: " + test)
 	}

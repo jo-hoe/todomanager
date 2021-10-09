@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
+	"github.com/rivo/uniseg"
 )
 
 //go:embed emojisource.json
@@ -38,8 +39,12 @@ func NewDefaultEmojifier(strategy emojistrategy.EmojifyStrategy) *Emojifier {
 
 // HasEmoji returns true if text contains an emoji, false otherwise
 func (emojifier *Emojifier) HasEmoji(text string) bool {
-	for _, char := range text {
-		if _, contains := emojifier.getStringMap()[string(char)]; contains {
+	graphemeIterator := uniseg.NewGraphemes(text)
+	// looping over runes in string does not work since characters (emojis included may
+	// contain more than one rune aka. codepoint. Refer to http://utf8everywhere.org/
+	// for the whole story)
+	for graphemeIterator.Next() {
+		if _, contains := emojifier.getStringMap()[graphemeIterator.Str()]; contains {
 			return true
 		}
 	}
@@ -51,16 +56,16 @@ func (emojifier *Emojifier) Emojify(text string) (output string, insertedEmojis 
 	return emojifier.strategy.Emojify(text, emojifier.emojiMap)
 }
 
-// getStringMap returns a map containing emojies for words.
-// Key is the word, Vaule is the emoji
+// getStringMap returns a map containing words for emojis.
+// Key is the emoji, Vaule is the word
 // This function initializes the map if it has not been build already.
 func (emojifier *Emojifier) getStringMap() map[string]string {
 	if emojifier.stringMap == nil {
 		emojifier.stringMap = make(map[string]string)
-		for key, values := range emojifier.emojiMap {
-			for _, word := range values {
-				if _, contains := emojifier.stringMap[word]; !contains {
-					emojifier.stringMap[word] = key
+		for word, values := range emojifier.emojiMap {
+			for _, emoji := range values {
+				if _, contains := emojifier.stringMap[emoji]; !contains {
+					emojifier.stringMap[emoji] = word
 				}
 			}
 		}
