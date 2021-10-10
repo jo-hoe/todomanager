@@ -1,0 +1,151 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"strings"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-lambda-go/lambdacontext"
+	"github.com/jo-hoe/gocommon/configuration"
+	"github.com/jo-hoe/gocommon/repository/aws"
+	"github.com/jo-hoe/todomanager/service/emoji"
+	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
+	"github.com/jo-hoe/todomanager/todoclient"
+	"github.com/jo-hoe/todomanager/todoclient/microsoft"
+	"golang.org/x/oauth2"
+)
+
+const awsRegionVariableName = "AWS_REGION"
+const taskParents = "parents"
+
+const msConfigPath = "mstodo/"
+const mstokenVariableName = "mstoken"
+const msclientCredentialsVariableName = "msclientCredentials"
+
+var region string
+var baseParameterPath string
+
+func main() {
+	lambda.Start(routine)
+}
+
+func routine(ctx context.Context) error {
+	err := initialize(ctx)
+	if err != nil {
+		return err
+	}
+	msToDo, err := getMSToDo()
+	if err != nil {
+		return err
+	}
+	msProjectList, err := getProjectList(msConfigPath)
+	if err != nil {
+		return err
+	}
+	emojify(msToDo, msProjectList)
+
+	return nil
+}
+
+func emojify(todoclient todoclient.ToDoClient, parentItems []string) {
+	for _, parentItem := range parentItems {
+		items, err := todoclient.GetChildrenTasks(parentItem)
+		if err != nil {
+			log.Fatalf("error during task update '%v'", err)
+		}
+
+		emojifier := emoji.NewDefaultEmojifier(&emojistrategy.BeforeText{})
+
+		for _, item := range items {
+			if !emojifier.HasEmoji(item.Title) {
+				emojifiedTitle, insertedEmojis := emojifier.Emojify(item.Title)
+				item.Title = emojifiedTitle
+				if insertedEmojis > 0 {
+					err := todoclient.UpdateTask(item)
+					if err != nil {
+						log.Fatalf("error during task update '%v'", err)
+					}
+				}
+			}
+		}
+	}
+}
+
+func getProjectList(path string) ([]string, error) {
+	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+path, aws.NewSSMSession(region))
+	provider := configuration.NewRepositoryConfigProvider(repo)
+	items, err := provider.GetConfig(taskParents)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(items.(string), ";"), err
+}
+
+func initialize(ctx context.Context) error {
+	// setup base path of parameter store to arn name
+	lambdaContext, _ := lambdacontext.FromContext(ctx)
+	arn := lambdaContext.InvokedFunctionArn
+	// replaces ':' in arn with '/'
+	baseParameterPath = "/" + strings.Replace(arn, ":", "/", -1) + "/"
+
+	// get aws region of the lambda function
+	// (could have also been derived from arn via regex)
+	provider := configuration.EnvironmentConfigProvider{}
+	regionInterface, err := provider.GetConfig(awsRegionVariableName)
+	region = regionInterface.(string)
+
+	return err
+}
+
+func getMSToDo() (*microsoft.MSToDo, error) {
+	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+msConfigPath, aws.NewSSMSession(region))
+	provider := configuration.NewRepositoryConfigProvider(repo)
+	tokenSaver := MSTokenSaver{
+		configRepo: provider,
+	}
+
+	config, err := getMSClientConfig(provider)
+	if err != nil {
+		return nil, err
+	}
+	httpClient := microsoft.NewClient(*config, tokenSaver.saveMsToken)
+	return microsoft.NewMSToDo(httpClient), nil
+}
+
+func getMSClientConfig(configProvider *configuration.RepositoryConfigProvider) (*microsoft.MSClientConfig, error) {
+
+	msClientConfig := microsoft.MSClientConfig{}
+
+	// get client credentials
+	clientCredentials, err := configProvider.GetConfig(msclientCredentialsVariableName)
+	if err != nil {
+		return nil, err
+	}
+	err = json.Unmarshal([]byte(fmt.Sprintf("%v", clientCredentials)), &msClientConfig.ClientCredentials)
+	if err != nil {
+		return nil, err
+	}
+
+	// get token
+	token, err := configProvider.GetConfig(mstokenVariableName)
+	if err != nil {
+		return nil, err
+	}
+	err = json.Unmarshal([]byte(fmt.Sprintf("%v", token)), &msClientConfig.Token)
+	if err != nil {
+		return nil, err
+	}
+
+	return &msClientConfig, err
+}
+
+type MSTokenSaver struct {
+	configRepo *configuration.RepositoryConfigProvider
+}
+
+func (tokenSaver MSTokenSaver) saveMsToken(token *oauth2.Token) {
+	tokenSaver.configRepo.SetConfig(mstokenVariableName, token)
+}
