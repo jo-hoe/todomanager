@@ -54,7 +54,7 @@ func emojify(todoclient todoclient.ToDoClient, parentItems []string) {
 	for _, parentItem := range parentItems {
 		items, err := todoclient.GetChildrenTasks(parentItem)
 		if err != nil {
-			log.Fatalf("error during task update '%v'", err)
+			log.Printf("error during task update '%v'", err)
 		}
 
 		emojifier := emoji.NewDefaultEmojifier(&emojistrategy.BeforeText{})
@@ -66,7 +66,7 @@ func emojify(todoclient todoclient.ToDoClient, parentItems []string) {
 				if insertedEmojis > 0 {
 					err := todoclient.UpdateTask(item)
 					if err != nil {
-						log.Fatalf("error during task update '%v'", err)
+						log.Printf("error during task update '%v'", err)
 					}
 				}
 			}
@@ -126,7 +126,7 @@ func getMSClientConfig(configProvider *configuration.RepositoryConfigProvider) (
 	}
 	err = json.Unmarshal([]byte(fmt.Sprintf("%v", clientCredentials)), &msClientConfig.ClientCredentials)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error during ms client credential parsing %v", err)
 	}
 
 	// get token
@@ -136,7 +136,7 @@ func getMSClientConfig(configProvider *configuration.RepositoryConfigProvider) (
 	}
 	err = json.Unmarshal([]byte(fmt.Sprintf("%v", token)), &msClientConfig.Token)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error during ms token parsing %v", err)
 	}
 
 	return &msClientConfig, err
@@ -147,5 +147,8 @@ type MSTokenSaver struct {
 }
 
 func (tokenSaver MSTokenSaver) saveMsToken(token *oauth2.Token) {
-	tokenSaver.configRepo.SetConfig(mstokenVariableName, token)
+	err := tokenSaver.configRepo.SetConfig(mstokenVariableName, token)
+	if err != nil {
+		log.Printf("could not save token '%v'", err)
+	}
 }
