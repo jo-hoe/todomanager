@@ -41,48 +41,51 @@ func routine(ctx context.Context) error {
 		return err
 	}
 
-	err = doMSToDo()
-	if err != nil {
-		return err
+	errorQueue := make(chan error)
+
+	go doMSToDo(errorQueue)
+	go doTodoist(errorQueue)
+
+	for i := 0; i < 2; i++ {
+		err = <-errorQueue
+		if err != nil {
+			log.Printf("error during emojification '%v'", err)
+		}
 	}
 
-	err = doTodoist()
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return err
 }
 
-func doTodoist() error {
+func doTodoist(errorQueue chan error) {
 	todoistParents, err := getProjectList(todoistConfigPath)
 	if err != nil {
 		log.Printf("could not find todoist parents '%v'", err)
-		return err
+		errorQueue <- err
 	}
 	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+todoistConfigPath, aws.NewSSMSession(region))
 	provider := configuration.NewRepositoryConfigProvider(repo)
 	token, err := provider.GetConfig(tokenVariableName)
 	if err != nil {
 		log.Printf("could not find todoist token '%v'", err)
-		return err
+		errorQueue <- err
 	}
 	todoistClient := todoist.NewTodoistClient(todoist.NewHttpClient(token.(string)))
-	return emojify(todoistClient, todoistParents)
+	errorQueue <- emojify(todoistClient, todoistParents)
 }
 
-func doMSToDo() error {
+func doMSToDo(errorQueue chan error) {
 	msToDo, err := getMSToDo()
 	if err != nil {
 		log.Printf("error ms client creation '%v'", err)
-		return err
+		errorQueue <- err
 	}
 	msProjectList, err := getProjectList(msConfigPath)
 	if err != nil {
 		log.Printf("error retrieving ms project list '%v'", err)
-		return err
+		errorQueue <- err
 	}
-	return emojify(msToDo, msProjectList)
+
+	errorQueue <- emojify(msToDo, msProjectList)
 }
 
 func emojify(todoclient todoclient.ToDoClient, parentItems []string) error {
