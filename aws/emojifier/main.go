@@ -15,15 +15,18 @@ import (
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 	"github.com/jo-hoe/todomanager/todoclient"
 	"github.com/jo-hoe/todomanager/todoclient/microsoft"
+	"github.com/jo-hoe/todomanager/todoclient/todoist"
 	"golang.org/x/oauth2"
 )
 
 const awsRegionVariableName = "AWS_REGION"
 const taskParents = "parents"
+const tokenVariableName = "token"
 
 const msConfigPath = "mstodo/"
-const mstokenVariableName = "mstoken"
-const msclientCredentialsVariableName = "msclientCredentials"
+const msclientCredentialsVariableName = "clientCredentials"
+
+const todoistConfigPath = "todoist/"
 
 var region string
 var baseParameterPath string
@@ -32,25 +35,60 @@ func main() {
 	lambda.Start(routine)
 }
 
-func routine(ctx context.Context) error {
+func routine(ctx context.Context) {
 	err := initialize(ctx)
 	if err != nil {
-		return err
+		log.Printf("error during initialization '%v'", err)
+		return
 	}
+
+	errorQueue := make(chan error, 10)
+
+	go doMSToDo(errorQueue)
+	go doTodoist(errorQueue)
+
+	for i := 0; i < 2; i++ {
+		err = <-errorQueue
+		if err != nil {
+			log.Printf("error during emoiji '%v'", err)
+		}
+	}
+}
+
+func doTodoist(errorChannel chan error) {
+	repo := aws.NewStringSSMParameterStoreRepo(todoistConfigPath, aws.NewSSMSession(region))
+	provider := configuration.NewRepositoryConfigProvider(repo)
+	todoistParents, err := getProjectList(todoistConfigPath)
+	if err != nil {
+		errorChannel <- err
+		return
+	}
+	token, err := provider.GetConfig(todoistConfigPath)
+	if err != nil {
+		errorChannel <- err
+		return
+	}
+	todoistClient := todoist.NewTodoistClient(todoist.NewHttpClient(token.(string)))
+	err = emojify(todoistClient, todoistParents)
+	errorChannel <- err
+}
+
+func doMSToDo(errorChannel chan error) {
 	msToDo, err := getMSToDo()
 	if err != nil {
-		return err
+		errorChannel <- err
+		return
 	}
 	msProjectList, err := getProjectList(msConfigPath)
 	if err != nil {
-		return err
+		errorChannel <- err
+		return
 	}
-	emojify(msToDo, msProjectList)
-
-	return nil
+	err = emojify(msToDo, msProjectList)
+	errorChannel <- err
 }
 
-func emojify(todoclient todoclient.ToDoClient, parentItems []string) {
+func emojify(todoclient todoclient.ToDoClient, parentItems []string) error {
 	for _, parentItem := range parentItems {
 		items, err := todoclient.GetChildrenTasks(parentItem)
 		if err != nil {
@@ -67,11 +105,15 @@ func emojify(todoclient todoclient.ToDoClient, parentItems []string) {
 					err := todoclient.UpdateTask(item)
 					if err != nil {
 						log.Printf("error during task update '%v'", err)
+					} else {
+						return err
 					}
 				}
 			}
 		}
 	}
+
+	return nil
 }
 
 func getProjectList(path string) ([]string, error) {
@@ -130,7 +172,7 @@ func getMSClientConfig(configProvider *configuration.RepositoryConfigProvider) (
 	}
 
 	// get token
-	token, err := configProvider.GetConfig(mstokenVariableName)
+	token, err := configProvider.GetConfig(tokenVariableName)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +189,7 @@ type MSTokenSaver struct {
 }
 
 func (tokenSaver MSTokenSaver) saveMsToken(token *oauth2.Token) {
-	err := tokenSaver.configRepo.SetConfig(mstokenVariableName, token)
+	err := tokenSaver.configRepo.SetConfig(tokenVariableName, token)
 	if err != nil {
 		log.Printf("could not save token '%v'", err)
 	}
