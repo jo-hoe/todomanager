@@ -1,6 +1,6 @@
 # Emojifier Lambda Function
 
-Function uses AWS Parameter Store to keep secets and configs. The paths to those parameteres is a combination of the ARN of the Lambda function, the service, and the keys
+Function uses AWS Parameter Store to keep secets and configs. The paths to those parameteres is a combination of the ARN of the Lambda function, the service name, and the keys
 
 ## Example for parameter paths
 
