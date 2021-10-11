@@ -55,14 +55,16 @@ func routine(ctx context.Context) error {
 }
 
 func doTodoist() error {
-	todoistParents, err := getProjectList(baseParameterPath + todoistConfigPath)
+	todoistParents, err := getProjectList(todoistConfigPath)
 	if err != nil {
+		log.Printf("could not find todoist parents '%v'", err)
 		return err
 	}
 	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+todoistConfigPath, aws.NewSSMSession(region))
 	provider := configuration.NewRepositoryConfigProvider(repo)
 	token, err := provider.GetConfig(tokenVariableName)
 	if err != nil {
+		log.Printf("could not find todoist token '%v'", err)
 		return err
 	}
 	todoistClient := todoist.NewTodoistClient(todoist.NewHttpClient(token.(string)))
@@ -72,10 +74,12 @@ func doTodoist() error {
 func doMSToDo() error {
 	msToDo, err := getMSToDo()
 	if err != nil {
+		log.Printf("error ms client creation '%v'", err)
 		return err
 	}
 	msProjectList, err := getProjectList(msConfigPath)
 	if err != nil {
+		log.Printf("error retrieving ms project list '%v'", err)
 		return err
 	}
 	return emojify(msToDo, msProjectList)
@@ -151,7 +155,6 @@ func getMSToDo() (*microsoft.MSToDo, error) {
 }
 
 func getMSClientConfig(configProvider *configuration.RepositoryConfigProvider) (*microsoft.MSClientConfig, error) {
-
 	msClientConfig := microsoft.MSClientConfig{}
 
 	// get client credentials

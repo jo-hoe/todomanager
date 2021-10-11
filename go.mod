@@ -4,17 +4,17 @@ go 1.17
 
 require (
 	github.com/aws/aws-lambda-go v1.27.0
-	github.com/jo-hoe/gocommon v0.0.0-20211001111717-dc07bed5162d
+	github.com/jo-hoe/gocommon v0.0.0-20211010213649-4b108996114e
 	github.com/rivo/uniseg v0.2.0
-	golang.org/x/oauth2 v0.0.0-20210819190943-2bc19b11175f
+	golang.org/x/oauth2 v0.0.0-20211005180243-6b3c2da341f1
 )
 
 require (
-	github.com/aws/aws-sdk-go v1.40.49 // indirect
-	github.com/golang/protobuf v1.4.2 // indirect
+	github.com/aws/aws-sdk-go v1.41.0 // indirect
+	github.com/golang/protobuf v1.5.2 // indirect
 	github.com/google/uuid v1.3.0 // indirect
 	github.com/jmespath/go-jmespath v0.4.0 // indirect
-	golang.org/x/net v0.0.0-20210614182718-04defd469f4e // indirect
-	google.golang.org/appengine v1.6.6 // indirect
-	google.golang.org/protobuf v1.25.0 // indirect
+	golang.org/x/net v0.0.0-20211011170408-caeb26a5c8c0 // indirect
+	google.golang.org/appengine v1.6.7 // indirect
+	google.golang.org/protobuf v1.27.1 // indirect
 )
