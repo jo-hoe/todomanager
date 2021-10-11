@@ -45,7 +45,7 @@ func routine(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	
+
 	err = doTodoist()
 	if err != nil {
 		return err
@@ -55,13 +55,13 @@ func routine(ctx context.Context) error {
 }
 
 func doTodoist() error {
-	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+todoistConfigPath, aws.NewSSMSession(region))
-	provider := configuration.NewRepositoryConfigProvider(repo)
-	todoistParents, err := getProjectList(todoistConfigPath)
+	todoistParents, err := getProjectList(baseParameterPath + todoistConfigPath)
 	if err != nil {
 		return err
 	}
-	token, err := provider.GetConfig(todoistConfigPath)
+	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+todoistConfigPath, aws.NewSSMSession(region))
+	provider := configuration.NewRepositoryConfigProvider(repo)
+	token, err := provider.GetConfig(tokenVariableName)
 	if err != nil {
 		return err
 	}
