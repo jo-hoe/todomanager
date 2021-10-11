@@ -35,57 +35,50 @@ func main() {
 	lambda.Start(routine)
 }
 
-func routine(ctx context.Context) {
+func routine(ctx context.Context) error {
 	err := initialize(ctx)
 	if err != nil {
-		log.Printf("error during initialization '%v'", err)
-		return
+		return err
 	}
 
-	errorQueue := make(chan error, 10)
-
-	go doMSToDo(errorQueue)
-	go doTodoist(errorQueue)
-
-	for i := 0; i < 2; i++ {
-		err = <-errorQueue
-		if err != nil {
-			log.Printf("error during emoiji '%v'", err)
-		}
+	err = doMSToDo()
+	if err != nil {
+		return err
 	}
+	
+	err = doTodoist()
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
-func doTodoist(errorChannel chan error) {
-	repo := aws.NewStringSSMParameterStoreRepo(todoistConfigPath, aws.NewSSMSession(region))
+func doTodoist() error {
+	repo := aws.NewStringSSMParameterStoreRepo(baseParameterPath+todoistConfigPath, aws.NewSSMSession(region))
 	provider := configuration.NewRepositoryConfigProvider(repo)
 	todoistParents, err := getProjectList(todoistConfigPath)
 	if err != nil {
-		errorChannel <- err
-		return
+		return err
 	}
 	token, err := provider.GetConfig(todoistConfigPath)
 	if err != nil {
-		errorChannel <- err
-		return
+		return err
 	}
 	todoistClient := todoist.NewTodoistClient(todoist.NewHttpClient(token.(string)))
-	err = emojify(todoistClient, todoistParents)
-	errorChannel <- err
+	return emojify(todoistClient, todoistParents)
 }
 
-func doMSToDo(errorChannel chan error) {
+func doMSToDo() error {
 	msToDo, err := getMSToDo()
 	if err != nil {
-		errorChannel <- err
-		return
+		return err
 	}
 	msProjectList, err := getProjectList(msConfigPath)
 	if err != nil {
-		errorChannel <- err
-		return
+		return err
 	}
-	err = emojify(msToDo, msProjectList)
-	errorChannel <- err
+	return emojify(msToDo, msProjectList)
 }
 
 func emojify(todoclient todoclient.ToDoClient, parentItems []string) error {
