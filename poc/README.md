@@ -2,7 +2,7 @@
 
 ## Authorization Code Flow
 
-Create a http server and generates a token for a given scope.
+Creates a http server and generates a token for a given scope.
 
 ## API List
 
