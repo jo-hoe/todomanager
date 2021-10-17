@@ -9,8 +9,8 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-lambda-go/lambdacontext"
-	"github.com/jo-hoe/gocommon/configuration"
-	"github.com/jo-hoe/gocommon/repository/aws"
+	"github.com/jo-hoe/serverless-toolbox/configuration"
+	"github.com/jo-hoe/serverless-toolbox/repository/aws"
 	"github.com/jo-hoe/todomanager/service/emoji"
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 	"github.com/jo-hoe/todomanager/todoclient"

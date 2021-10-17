@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/jo-hoe/gocommon/configuration"
+	"github.com/jo-hoe/serverless-toolbox/configuration"
 	"github.com/jo-hoe/todomanager/service/emoji"
 	"github.com/jo-hoe/todomanager/service/emoji/emojistrategy"
 	"github.com/jo-hoe/todomanager/todoclient"
