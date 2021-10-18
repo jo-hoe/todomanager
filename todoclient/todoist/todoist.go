@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	customhttp "github.com/jo-hoe/gocommon/http"
 	"github.com/jo-hoe/todomanager/todoclient"
 )
 
@@ -28,6 +29,11 @@ type TodoistDue struct {
 
 var todoistURL = "https://api.todoist.com/rest/v1/tasks"
 var timeDueDateLayout = "2006-01-02"
+
+// creates an http client with injects the REST API token for each request
+func NewTodoistHttpClient(token string) *http.Client {
+	return customhttp.NewHttpClientWithHeader("Authorization", "Bearer "+token)
+}
 
 func NewTodoistClient(httpClient *http.Client) *TodoistClient {
 	client := &TodoistClient{

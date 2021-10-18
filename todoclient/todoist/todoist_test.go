@@ -185,3 +185,12 @@ const demoListProject = `[
 			"url": "https://todoist.com/showTask?id=5196276900"
 	}
 ]`
+
+func Test_NewTodoistHttpClient(t *testing.T) {
+	var token = "dummyToken"
+	client := NewTodoistHttpClient(token)
+
+	if client.Transport == nil {
+		t.Error("client.Transport was nil")
+	}
+}

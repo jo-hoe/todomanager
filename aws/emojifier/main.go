@@ -69,7 +69,7 @@ func doTodoist(errorQueue chan error) {
 		log.Printf("could not find todoist token '%v'", err)
 		errorQueue <- err
 	}
-	todoistClient := todoist.NewTodoistClient(todoist.NewHttpClient(token.(string)))
+	todoistClient := todoist.NewTodoistClient(todoist.NewTodoistHttpClient(token.(string)))
 	errorQueue <- emojify(todoistClient, todoistParents)
 }
 

@@ -39,7 +39,7 @@ func main() {
 	provider = configuration.EnvironmentConfigProvider{}
 	token, err = provider.GetConfig("todoistToken")
 	logError(err)
-	httpClient = todoist.NewHttpClient(fmt.Sprintf("%v", token))
+	httpClient = todoist.NewTodoistHttpClient(fmt.Sprintf("%v", token))
 	todoistClient := todoist.NewTodoistClient(httpClient)
 	emojify(todoistClient, projectId)
 }
