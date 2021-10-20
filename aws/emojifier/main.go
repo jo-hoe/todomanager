@@ -90,6 +90,7 @@ func doMSToDo(errorQueue chan error) {
 
 func emojify(todoclient todoclient.ToDoClient, parentItems []string) error {
 	for _, parentItem := range parentItems {
+		// could be done concurrent
 		items, err := todoclient.GetChildrenTasks(parentItem)
 		if err != nil {
 			log.Printf("error during task update '%v'", err)
