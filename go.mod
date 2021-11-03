@@ -5,7 +5,7 @@ go 1.17
 require (
 	github.com/aws/aws-lambda-go v1.27.0
 	github.com/jo-hoe/gocommon v0.0.0-20211018220159-2ceaa26a1dae
-	github.com/jo-hoe/serverless-toolbox v0.0.0-20211017170340-1432a715bda9
+	github.com/jo-hoe/serverless-toolbox v0.0.0-20211103202113-4d6e891b53d3
 	github.com/rivo/uniseg v0.2.0
 	golang.org/x/oauth2 v0.0.0-20211005180243-6b3c2da341f1
 )
