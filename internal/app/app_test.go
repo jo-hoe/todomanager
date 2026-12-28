@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -13,8 +14,16 @@ import (
 	"github.com/jo-hoe/todomanager/internal/config"
 	"github.com/jo-hoe/todomanager/internal/feature"
 	"github.com/jo-hoe/todomanager/internal/mockserver"
+	"github.com/jo-hoe/todomanager/internal/mstodomock"
 	"github.com/jo-hoe/todomanager/internal/todo"
+	mstodocreds "github.com/jo-hoe/todomanager/internal/todo/mstodo"
 )
+
+// newMSTodoHandler returns an mstodomock handler seeded for E2E-style testing.
+func newMSTodoHandler(t *testing.T) http.Handler {
+	t.Helper()
+	return mstodomock.NewHandler(mstodomock.DefaultSeed(), slog.Default())
+}
 
 func configWithMover(sourceID, deferredID, locationID string) *config.Config {
 	raw := buildRawNode(map[string]any{
@@ -106,7 +115,7 @@ func TestRun_UsesRealTodoistClient(t *testing.T) {
 			})},
 		},
 	}
-	if err := app.Run(context.Background(), cfg, "dummy-token", slog.Default()); err != nil {
+	if err := app.Run(context.Background(), cfg, "dummy-token", nil, slog.Default()); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if got := len(h.RecordedMoves()); got != 2 {
@@ -134,7 +143,49 @@ func TestRun_InvalidBaseURL(t *testing.T) {
 			{Name: "x", Type: "mover"},
 		},
 	}
-	if err := app.Run(context.Background(), cfg, "tok", slog.Default()); err == nil {
+	if err := app.Run(context.Background(), cfg, "tok", nil, slog.Default()); err == nil {
 		t.Error("expected error for invalid base URL")
+	}
+}
+
+func TestRun_MSTodoBackend_RunsEmojiFeature(t *testing.T) {
+	// Tests app.Run with backend=mstodo pointed at the in-process mstodo mock
+	// (which also stubs the OAuth2 token endpoints).
+	mockSrv := httptest.NewServer(newMSTodoHandler(t))
+	defer mockSrv.Close()
+
+	cfg := &config.Config{
+		Backend: config.BackendMSTodo,
+		MSTodo: config.MSTodoConfig{
+			BaseURL:  mockSrv.URL,
+			TokenURL: mockSrv.URL,
+			Tenant:   "consumers",
+		},
+		Features: []feature.Config{
+			{Name: "prettify", Type: "emoji", Config: buildRawNode(map[string]any{
+				"sourceProjectId": "e2e-list",
+			})},
+		},
+	}
+	creds := &mstodocreds.Credentials{
+		ClientID:     "test-client",
+		RefreshToken: "test-refresh",
+		Tenant:       "consumers",
+	}
+
+	if err := app.Run(context.Background(), cfg, "", creds, slog.Default()); err != nil {
+		t.Fatalf("Run (mstodo backend): %v", err)
+	}
+}
+
+func TestRun_MSTodoBackend_NilCredentials_ReturnsError(t *testing.T) {
+	cfg := &config.Config{
+		Backend: config.BackendMSTodo,
+		Features: []feature.Config{
+			{Name: "x", Type: "emoji"},
+		},
+	}
+	if err := app.Run(context.Background(), cfg, "", nil, slog.Default()); err == nil {
+		t.Error("expected error when mstodo credentials are nil")
 	}
 }

@@ -1,11 +1,13 @@
 apiVersion: v2
 name: todomanager
-description: A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist tasks
+description: A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist and Microsoft To Do tasks
 
 type: application
 
 # Chart version - increment on every chart change
-version: 0.1.0
+# BREAKING CHANGE in 1.0.0: todoist.token/existingSecret moved to todoist.secrets.*
+# and mstodo backend support added with its own secrets block.
+version: 1.0.0
 
 # Application version - must match the Docker image tag
 appVersion: "0.1.0"

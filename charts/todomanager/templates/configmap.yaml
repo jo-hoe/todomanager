@@ -6,8 +6,16 @@ metadata:
     {{- include "todomanager.labels" . | nindent 4 }}
 data:
   config.yaml: |
+    backend: {{ .Values.backend }}
+    {{- if eq .Values.backend "mstodo" }}
+    mstodo:
+      baseUrl: {{ .Values.mstodo.baseUrl | quote }}
+      tenant: {{ .Values.mstodo.tenant | default "consumers" | quote }}
+      credentialsPath: {{ printf "%s/%s" .Values.mstodo.secrets.mountPath (.Values.mstodo.secrets.credentialsFilename | default "credentials") | quote }}
+    {{- else }}
     todoist:
       baseUrl: {{ .Values.todoist.baseUrl | quote }}
+    {{- end }}
     features:
       {{- if .Values.features }}
       {{- toYaml .Values.features | nindent 6 }}

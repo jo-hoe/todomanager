@@ -1,8 +1,8 @@
 # todomanager
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
-A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist tasks
+A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist and Microsoft To Do tasks
 
 ## Values
 
@@ -10,13 +10,21 @@ A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for mana
 |-----|------|---------|-------------|
 | activeDeadlineSeconds | int | `300` | Maximum seconds a single Job execution may run before it is terminated. The pod receives SIGTERM, which the app handles gracefully via signal.NotifyContext. |
 | affinity | object | `{}` | Affinity rules for the job pod |
+| backend | string | `"todoist"` | Selects the active backend. Valid values: todoist, mstodo. Determines which secret block is used and which config is rendered into the ConfigMap. |
 | backoffLimit | int | `2` | Number of retries before marking a job as failed (backoffLimit) |
 | failedJobsHistoryLimit | int | `1` | Number of failed job pods to retain |
-| features | list | `[]` | List of feature instances to run. Each entry requires a name, a type, and a type-specific config block. The mover type moves tasks matching ordered rules from a source project to target projects. Example:   - name: triage     type: mover     config:       sourceProjectId: "220474322"       rules:         - predicate: has-due-date           targetProjectId: "220474330"         - predicate: has-location-reminder           targetProjectId: "220474331" |
+| features | list | `[]` | List of feature instances to run. Each entry requires a name, a type, and a type-specific config block. Examples:   Todoist/mstodo mover:   - name: triage     type: mover     config:       sourceProjectId: "220474322"       rules:         - predicate: has-due-date           targetProjectId: "220474330"         - predicate: has-location-reminder           targetProjectId: "220474331"   Todoist/mstodo emoji:   - name: prettify     type: emoji     config:       sourceProjectId: "220474322"       strategy: insertBefore |
 | fullnameOverride | string | `""` | Override the full release name |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.repository | string | `"ghcr.io/jo-hoe/todomanager"` | Container image repository |
 | image.tag | string | `""` | Image tag; defaults to the chart appVersion when empty |
+| mstodo.baseUrl | string | `"https://graph.microsoft.com/v1.0"` | Base URL of the Microsoft Graph API. Override for E2E testing. |
+| mstodo.secrets.create | bool | `false` | Create a Kubernetes Secret from the base64-encoded credentials JSON. Set to true and provide credentialsBase64 when you want the chart to manage the Secret. Either create=true (with credentialsBase64) OR name must be set, not both. |
+| mstodo.secrets.credentialsBase64 | string | `""` | Base64-encoded credentials.json (run: base64 -w0 credentials.json). Only used when create=true. |
+| mstodo.secrets.credentialsFilename | string | `"credentials"` | Key name inside the Secret that holds the credentials JSON. |
+| mstodo.secrets.mountPath | string | `"/run/secrets/mstodo"` | Mount path for the credentials Secret inside the container. |
+| mstodo.secrets.name | string | `""` | Name of an existing Kubernetes Secret containing the mstodo credentials JSON. The Secret must have a key matching credentialsFilename. Used when create=false. |
+| mstodo.tenant | string | `"consumers"` | OAuth2 tenant: common, consumers, organizations, or a tenant id. |
 | nameOverride | string | `""` | Override the chart name |
 | nodeSelector | object | `{}` | Node selector for the job pod |
 | podAnnotations | object | `{}` | Annotations to add to the job pod |
@@ -32,9 +40,11 @@ A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for mana
 | successfulJobsHistoryLimit | int | `1` | Number of successfully completed job pods to retain |
 | timeZone | string | `""` | IANA time zone for the schedule interpretation (e.g. "Europe/Berlin"). Requires Kubernetes >= 1.27. Leave empty to use the cluster default (UTC). |
 | todoist.baseUrl | string | `"https://api.todoist.com"` | Base URL of the Todoist API. Override to point at the mock server in E2E testing. |
-| todoist.existingSecret | string | `""` | Name of an existing Kubernetes Secret containing the Todoist API token. The Secret must have a key matching existingSecretKey. Either existingSecret OR token must be set, not both. |
-| todoist.existingSecretKey | string | `"token"` | Key within existingSecret that holds the token value |
-| todoist.token | string | `""` | Inline Todoist API token (discouraged - prefer existingSecret for GitOps safety). The chart will create a Secret from this value. Either existingSecret OR token must be set, not both. |
+| todoist.secrets.create | bool | `false` | Create a Kubernetes Secret from the base64-encoded token value. Set to true and provide tokenBase64 when you want the chart to manage the Secret. Either create=true (with tokenBase64) OR name must be set, not both. |
+| todoist.secrets.mountPath | string | `"/run/secrets/todoist"` | Mount path for the token Secret inside the container. |
+| todoist.secrets.name | string | `""` | Name of an existing Kubernetes Secret containing the Todoist API token. The Secret must have a key matching tokenFilename. Used when create=false. |
+| todoist.secrets.tokenBase64 | string | `""` | Base64-encoded Todoist API token (run: echo -n 'your-token' | base64). Only used when create=true. |
+| todoist.secrets.tokenFilename | string | `"token"` | Key name inside the Secret that holds the token. |
 | tolerations | list | `[]` | Tolerations for the job pod |
 | ttlSecondsAfterFinished | int | `3600` | Seconds after job completion before the Job object is automatically deleted |
 

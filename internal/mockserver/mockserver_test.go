@@ -281,3 +281,23 @@ func TestUpdateTask_DoesNotCollideWithMoveRoute(t *testing.T) {
 		t.Errorf("want 1 update, got %d", len(h.RecordedUpdates()))
 	}
 }
+
+func TestRecordedUpdates_ReturnsAll(t *testing.T) {
+	_, srv := newTestHandler(t)
+	defer srv.Close()
+
+	for _, id := range []string{"task-due", "task-loc"} {
+		body := `{"content":"new title"}`
+		resp, err := http.Post(srv.URL+"/api/v1/tasks/"+id, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("POST: %v", err)
+		}
+		_ = resp.Body.Close()
+	}
+
+	var updates []mockserver.UpdateCall
+	getJSON(t, srv.URL+"/__recorded/updates", &updates)
+	if len(updates) != 2 {
+		t.Errorf("want 2 recorded updates, got %d", len(updates))
+	}
+}

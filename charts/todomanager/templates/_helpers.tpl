@@ -64,17 +64,38 @@ Create the name of the ServiceAccount to use.
 {{- end }}
 
 {{/*
-Resolve the name of the Secret holding the Todoist token.
-Fails at render time if neither existingSecret nor token is provided.
+Resolve the name of the active backend's Secret.
+Fails at render time if exactly one of create (with base64) or name is not set.
+
+For todoist backend: uses todoist.secrets.{create,name,tokenBase64}
+For mstodo backend:  uses mstodo.secrets.{create,name,credentialsBase64}
 */}}
 {{- define "todomanager.secretName" -}}
-{{- if and .Values.todoist.existingSecret .Values.todoist.token }}
-{{- fail "todomanager: set either todoist.existingSecret or todoist.token, not both" }}
-{{- else if .Values.todoist.existingSecret }}
-{{- .Values.todoist.existingSecret }}
-{{- else if .Values.todoist.token }}
-{{- include "todomanager.fullname" . }}-token
+{{- if eq .Values.backend "mstodo" }}
+  {{- if and .Values.mstodo.secrets.create .Values.mstodo.secrets.name }}
+    {{- fail "todomanager: set either mstodo.secrets.create or mstodo.secrets.name, not both" }}
+  {{- else if .Values.mstodo.secrets.create }}
+    {{- if not .Values.mstodo.secrets.credentialsBase64 }}
+      {{- fail "todomanager: mstodo.secrets.credentialsBase64 is required when mstodo.secrets.create=true" }}
+    {{- end }}
+    {{- include "todomanager.fullname" . }}-mstodo-credentials
+  {{- else if .Values.mstodo.secrets.name }}
+    {{- .Values.mstodo.secrets.name }}
+  {{- else }}
+    {{- fail "todomanager: set either mstodo.secrets.create or mstodo.secrets.name for the mstodo backend" }}
+  {{- end }}
 {{- else }}
-{{- fail "todomanager: either todoist.existingSecret or todoist.token must be set" }}
+  {{- if and .Values.todoist.secrets.create .Values.todoist.secrets.name }}
+    {{- fail "todomanager: set either todoist.secrets.create or todoist.secrets.name, not both" }}
+  {{- else if .Values.todoist.secrets.create }}
+    {{- if not .Values.todoist.secrets.tokenBase64 }}
+      {{- fail "todomanager: todoist.secrets.tokenBase64 is required when todoist.secrets.create=true" }}
+    {{- end }}
+    {{- include "todomanager.fullname" . }}-todoist-token
+  {{- else if .Values.todoist.secrets.name }}
+    {{- .Values.todoist.secrets.name }}
+  {{- else }}
+    {{- fail "todomanager: set either todoist.secrets.create or todoist.secrets.name for the todoist backend" }}
+  {{- end }}
 {{- end }}
 {{- end }}

@@ -16,6 +16,7 @@ import (
 	"github.com/jo-hoe/todomanager/internal/feature/mover"
 	"github.com/jo-hoe/todomanager/internal/feature/predicate"
 	"github.com/jo-hoe/todomanager/internal/todo"
+	"github.com/jo-hoe/todomanager/internal/todo/mstodo"
 	"github.com/jo-hoe/todomanager/internal/todo/todoist"
 )
 
@@ -28,13 +29,38 @@ func registry() feature.Registry {
 	}
 }
 
-// Run is the top-level application entry point. It builds the Todoist client,
-// constructs all configured feature instances, and runs them, aggregating errors
-// so a failure in one feature does not prevent others from running.
-func Run(ctx context.Context, cfg *config.Config, token string, log *slog.Logger) error {
-	client, err := todoist.New(todoist.Config{BaseURL: cfg.Todoist.BaseURL}, token)
-	if err != nil {
-		return fmt.Errorf("app: build client: %w", err)
+// Run is the top-level application entry point. It selects the backend based on
+// cfg.Backend, builds the client using the provided secret, and delegates to RunWithClient.
+// token is the Todoist bearer token (used when backend=todoist).
+// creds is the mstodo OAuth credentials (used when backend=mstodo).
+// Exactly one of token or creds should be non-empty; the unused one is ignored.
+func Run(ctx context.Context, cfg *config.Config, token string, creds *mstodo.Credentials, log *slog.Logger) error {
+	backend := cfg.Backend
+	if backend == "" {
+		backend = config.BackendTodoist
+	}
+	var client todo.Client
+	switch backend {
+	case config.BackendTodoist:
+		c, err := todoist.New(todoist.Config{BaseURL: cfg.Todoist.BaseURL}, token)
+		if err != nil {
+			return fmt.Errorf("app: build todoist client: %w", err)
+		}
+		client = c
+	case config.BackendMSTodo:
+		if creds == nil {
+			return fmt.Errorf("app: mstodo credentials are required when backend=%s", config.BackendMSTodo)
+		}
+		c, err := mstodo.New(mstodo.Config{
+			BaseURL:  cfg.MSTodo.BaseURL,
+			TokenURL: cfg.MSTodo.TokenURL,
+		}, *creds)
+		if err != nil {
+			return fmt.Errorf("app: build mstodo client: %w", err)
+		}
+		client = c
+	default:
+		return fmt.Errorf("app: unsupported backend %q", backend)
 	}
 	return RunWithClient(ctx, cfg, client, log)
 }

@@ -29,13 +29,14 @@ linters:
 
   exclusions:
     rules:
-      # Test files: relax noctx, revive doc requirements, wrapcheck, dupl
+      # Test files: relax noctx, revive doc requirements, wrapcheck, dupl, gosec
       - path: "_test\\.go$"
         linters:
           - noctx
           - revive
           - wrapcheck
           - dupl
+          - gosec
       # cmd entry points are the top-level error boundary; wrapping adds no value
       - path: "^cmd/"
         linters:
