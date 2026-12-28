@@ -12,11 +12,3 @@ linters:
 formatters:
   enable:
     - gofmt
-
-issues:
-  exclude-rules:
-    # integration_test files spin up httptest servers; Encode failures on
-    # a loopback httptest writer are not actionable test bugs.
-    - path: "_integration_test\\.go$"
-      linters:
-        - errcheck
