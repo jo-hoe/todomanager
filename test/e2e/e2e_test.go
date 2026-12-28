@@ -2,7 +2,8 @@
 
 // Package e2e contains end-to-end tests that run against a live k3d cluster.
 // Run with: go test -tags e2e ./test/e2e/...
-// Prerequisites: make start-k3d must have completed successfully.
+// Prerequisites: make start-k3d must have completed successfully and the job must
+// have been triggered and completed (make e2e handles this automatically).
 package e2e_test
 
 import (
@@ -18,7 +19,7 @@ import (
 )
 
 // mockServiceURL returns the URL for the mock server's recorded-moves endpoint.
-// In CI/E2E this is reached via kubectl port-forward (started by the Makefile or test setup).
+// In CI/E2E this is reached via kubectl port-forward (started by the Makefile).
 // Default assumes port-forward on localhost:8081.
 func mockServiceURL() string {
 	if u := os.Getenv("MOCK_URL"); u != "" {
@@ -28,39 +29,36 @@ func mockServiceURL() string {
 }
 
 func TestE2E_ExpectedMovesRecorded(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	url := fmt.Sprintf("%s/__recorded/moves", mockServiceURL())
 
-	// Poll the mock's assertion endpoint until we get a response.
+	// Poll until all expected moves are recorded or the timeout fires.
+	// We expect exactly 2 moves (task-due -> e2e-deferred, task-loc -> e2e-location).
+	// task-plain should never appear.
+	const wantMoves = 2
 	var moves []mockserver.MoveCall
-	var lastErr error
 	for {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("timed out waiting for recorded moves (last error: %v)", lastErr)
-		default:
-		}
-
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			t.Fatalf("build request: %v", err)
 		}
 		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			lastErr = err
-			time.Sleep(500 * time.Millisecond)
-			continue
+		if err == nil {
+			decodeErr := json.NewDecoder(resp.Body).Decode(&moves)
+			_ = resp.Body.Close()
+			if decodeErr == nil && len(moves) >= wantMoves {
+				// All expected moves are recorded — proceed to assertions.
+				break
+			}
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&moves); err != nil {
-			resp.Body.Close()
-			lastErr = err
-			time.Sleep(500 * time.Millisecond)
-			continue
+
+		select {
+		case <-ctx.Done():
+			t.Fatalf("timed out waiting for %d recorded moves (got %d, last err: %v)", wantMoves, len(moves), err)
+		case <-time.After(500 * time.Millisecond):
 		}
-		resp.Body.Close()
-		break
 	}
 
 	assertMoveE2E(t, moves, "task-due", "e2e-deferred")

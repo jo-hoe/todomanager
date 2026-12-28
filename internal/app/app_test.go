@@ -31,7 +31,9 @@ func configWithMover(sourceID, deferredID, locationID string) *config.Config {
 func buildRawNode(v any) yaml.Node {
 	b, _ := yaml.Marshal(v)
 	var doc yaml.Node
-	yaml.Unmarshal(b, &doc)
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		panic("buildRawNode: yaml.Unmarshal: " + err.Error())
+	}
 	if doc.Kind == yaml.DocumentNode && len(doc.Content) > 0 {
 		return *doc.Content[0]
 	}

@@ -81,7 +81,11 @@ spec:
               secret:
                 secretName: {{ include "todomanager.secretName" . }}
                 items:
+                    {{- if .Values.todoist.existingSecret }}
                   - key: {{ .Values.todoist.existingSecretKey | default "token" }}
+                    {{- else }}
+                  - key: token
+                    {{- end }}
                     path: token
           {{- with .Values.nodeSelector }}
           nodeSelector:

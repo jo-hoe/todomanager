@@ -27,11 +27,15 @@ func newMockServer(t *testing.T, tasks []wire.Task, reminders []wire.Reminder) *
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.TaskList{Results: tasks})
+		if err := json.NewEncoder(w).Encode(wire.TaskList{Results: tasks}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.ReminderList{Results: reminders})
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{Results: reminders}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	return httptest.NewServer(mux)
 }
@@ -78,14 +82,20 @@ func TestListTasks_Pagination(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("cursor") == "" {
 			next := "next-page"
-			json.NewEncoder(w).Encode(wire.TaskList{Results: page1, NextCursor: &next})
+			if err := json.NewEncoder(w).Encode(wire.TaskList{Results: page1, NextCursor: &next}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 		} else {
-			json.NewEncoder(w).Encode(wire.TaskList{Results: page2})
+			if err := json.NewEncoder(w).Encode(wire.TaskList{Results: page2}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 		}
 	})
 	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.ReminderList{})
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -108,9 +118,14 @@ func TestMoveTask(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
-		json.NewDecoder(r.Body).Decode(&gotBody)
+		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.Task{ID: "task1", ProjectID: "target-proj"})
+		if err := json.NewEncoder(w).Encode(wire.Task{ID: "task1", ProjectID: "target-proj"}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -133,11 +148,15 @@ func TestBearerTokenHeader(t *testing.T) {
 	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.TaskList{})
+		if err := json.NewEncoder(w).Encode(wire.TaskList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(wire.ReminderList{})
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -146,7 +165,7 @@ func TestBearerTokenHeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	c.ListTasks(context.Background(), "p1")
+	_, _ = c.ListTasks(context.Background(), "p1")
 	if gotAuth != "Bearer my-secret-token" {
 		t.Errorf("want 'Bearer my-secret-token', got %q", gotAuth)
 	}

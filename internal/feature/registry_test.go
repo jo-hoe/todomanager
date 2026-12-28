@@ -12,7 +12,7 @@ import (
 
 type stubFeature struct{ name string }
 
-func (s *stubFeature) Name() string              { return s.name }
+func (s *stubFeature) Name() string                { return s.name }
 func (s *stubFeature) Run(_ context.Context) error { return nil }
 
 func TestRegistry_Build_UnknownType(t *testing.T) {

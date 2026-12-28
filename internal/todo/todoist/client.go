@@ -154,7 +154,7 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body, out any) e
 	if err != nil {
 		return fmt.Errorf("http %s %s: %w", method, rawURL, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("http %s %s: unexpected status %d", method, rawURL, resp.StatusCode)
 	}

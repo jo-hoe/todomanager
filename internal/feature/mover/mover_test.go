@@ -163,7 +163,9 @@ func TestMover_ContextCancellationStopsLoop(t *testing.T) {
 
 func TestFactory_MissingSourceProjectID(t *testing.T) {
 	var node yaml.Node
-	yaml.Unmarshal([]byte(`rules: [{predicate: has-due-date, targetProjectId: x}]`), &node)
+	if err := yaml.Unmarshal([]byte(`rules: [{predicate: has-due-date, targetProjectId: x}]`), &node); err != nil {
+		t.Fatalf("yaml.Unmarshal: %v", err)
+	}
 	raw := *node.Content[0]
 	_, err := mover.Factory(feature.Deps{Predicates: predicate.BuiltIns()}, raw)
 	if err == nil {
@@ -179,7 +181,9 @@ rules:
     targetProjectId: x
 `
 	var node yaml.Node
-	yaml.Unmarshal([]byte(cfg), &node)
+	if err := yaml.Unmarshal([]byte(cfg), &node); err != nil {
+		t.Fatalf("yaml.Unmarshal: %v", err)
+	}
 	raw := *node.Content[0]
 	_, err := mover.Factory(feature.Deps{Predicates: predicate.BuiltIns()}, raw)
 	if err == nil {

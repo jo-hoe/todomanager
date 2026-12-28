@@ -83,7 +83,7 @@ func (h *Handler) handleListTasks(w http.ResponseWriter, r *http.Request) {
 
 	filtered := h.tasksForProject(projectID)
 	page, next := paginate(filtered, cursor, limit)
-	writeJSON(w, wire.TaskList{Results: nullsafe(page), NextCursor: next})
+	writeJSON(w, wire.TaskList{Results: nullsafe(page), NextCursor: next}, h.log)
 }
 
 func (h *Handler) handleListReminders(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +91,7 @@ func (h *Handler) handleListReminders(w http.ResponseWriter, r *http.Request) {
 	cursor := r.URL.Query().Get("cursor")
 
 	page, next := paginate(h.reminders, cursor, limit)
-	writeJSON(w, wire.ReminderList{Results: nullsafeR(page), NextCursor: next})
+	writeJSON(w, wire.ReminderList{Results: nullsafeR(page), NextCursor: next}, h.log)
 }
 
 func (h *Handler) handleMoveTask(w http.ResponseWriter, r *http.Request) {
@@ -115,11 +115,11 @@ func (h *Handler) handleMoveTask(w http.ResponseWriter, r *http.Request) {
 	h.mu.Unlock()
 
 	h.log.Info("move recorded", "taskID", taskID, "projectID", req.ProjectID)
-	writeJSON(w, wire.Task{ID: taskID, ProjectID: req.ProjectID})
+	writeJSON(w, wire.Task{ID: taskID, ProjectID: req.ProjectID}, h.log)
 }
 
 func (h *Handler) handleRecordedMoves(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, h.RecordedMoves())
+	writeJSON(w, h.RecordedMoves(), h.log)
 }
 
 func (h *Handler) tasksForProject(projectID string) []wire.Task {
@@ -165,9 +165,11 @@ func paginate[T any](items []T, cursor string, limit int) ([]T, *string) {
 	return page, next
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, v any, log *slog.Logger) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Error("writeJSON: encode failed", "err", err)
+	}
 }
 
 func queryInt(r *http.Request, key string, defaultVal int) int {

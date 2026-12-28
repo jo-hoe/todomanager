@@ -30,7 +30,7 @@ type TodoistConfig struct {
 
 // Config is the top-level application configuration loaded from the YAML file.
 type Config struct {
-	Todoist  TodoistConfig          `yaml:"todoist"`
+	Todoist  TodoistConfig           `yaml:"todoist"`
 	Features []feature.FeatureConfig `yaml:"features"`
 }
 
