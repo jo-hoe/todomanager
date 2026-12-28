@@ -56,6 +56,14 @@ features:
 	}
 }
 
+func TestLoad_InvalidYAML(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `{invalid yaml: [`)
+	if _, err := config.Load(path); err == nil {
+		t.Error("expected error for invalid YAML")
+	}
+}
+
 func TestLoad_NoFeatures(t *testing.T) {
 	dir := t.TempDir()
 	path := writeFile(t, dir, "config.yaml", `todoist: {}`)

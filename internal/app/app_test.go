@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"net/http/httptest"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -10,6 +12,7 @@ import (
 	"github.com/jo-hoe/todomanager/internal/app"
 	"github.com/jo-hoe/todomanager/internal/config"
 	"github.com/jo-hoe/todomanager/internal/feature"
+	"github.com/jo-hoe/todomanager/internal/mockserver"
 	"github.com/jo-hoe/todomanager/internal/todo"
 )
 
@@ -78,8 +81,60 @@ func TestRunWithClient_UnknownFeatureType(t *testing.T) {
 		},
 	}
 	fake := todo.NewFake(nil)
+	if err := app.RunWithClient(context.Background(), cfg, fake, slog.Default()); err == nil {
+		t.Error("expected error for unknown feature type")
+	}
+}
+
+// TestRun_UsesRealTodoistClient tests app.Run (not RunWithClient) end-to-end
+// against the in-process mock, covering the client-construction path.
+func TestRun_UsesRealTodoistClient(t *testing.T) {
+	tasks, reminders := mockserver.DefaultSeed()
+	h := mockserver.NewHandler(tasks, reminders, slog.Default())
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	cfg := &config.Config{
+		Todoist: config.TodoistConfig{BaseURL: srv.URL},
+		Features: []feature.FeatureConfig{
+			{Name: "triage", Type: "mover", Config: buildRawNode(map[string]any{
+				"sourceProjectId": "e2e-source",
+				"rules": []map[string]string{
+					{"predicate": "has-due-date", "targetProjectId": "e2e-deferred"},
+					{"predicate": "has-location-reminder", "targetProjectId": "e2e-location"},
+				},
+			})},
+		},
+	}
+	if err := app.Run(context.Background(), cfg, "dummy-token", slog.Default()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := len(h.RecordedMoves()); got != 2 {
+		t.Fatalf("want 2 moves, got %d", got)
+	}
+}
+
+func TestRunWithClient_FeatureErrorAggregated(t *testing.T) {
+	// A feature that fails should not prevent others from running,
+	// and the error should be returned from RunWithClient.
+	fake := todo.NewFake(nil)
+	fake.ListErr = errors.New("list failed")
+	cfg := configWithMover("src", "deferred", "location")
+
 	err := app.RunWithClient(context.Background(), cfg, fake, slog.Default())
 	if err == nil {
-		t.Error("expected error for unknown feature type")
+		t.Error("expected error when feature fails")
+	}
+}
+
+func TestRun_InvalidBaseURL(t *testing.T) {
+	cfg := &config.Config{
+		Todoist: config.TodoistConfig{BaseURL: "not a url"},
+		Features: []feature.FeatureConfig{
+			{Name: "x", Type: "mover"},
+		},
+	}
+	if err := app.Run(context.Background(), cfg, "tok", slog.Default()); err == nil {
+		t.Error("expected error for invalid base URL")
 	}
 }

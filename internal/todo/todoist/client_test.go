@@ -171,9 +171,154 @@ func TestBearerTokenHeader(t *testing.T) {
 	}
 }
 
+func TestNew_EmptyBaseURL_UsesDefault(t *testing.T) {
+	// Exercises the base == "" -> defaultBaseURL branch in New.
+	c, err := todoist.New(todoist.Config{}, "tok")
+	if err != nil {
+		t.Fatalf("New with empty BaseURL: %v", err)
+	}
+	if c == nil {
+		t.Error("expected non-nil client")
+	}
+}
+
+func TestListTasks_ReminderPagination(t *testing.T) {
+	// Exercises the multi-page path in fetchLocationReminderIDs.
+	tasks := []wire.Task{{ID: "t1", ProjectID: "p1"}}
+	remPage1 := []wire.Reminder{{ID: "r1", ItemID: "t1", Type: "location"}}
+	remPage2 := []wire.Reminder{{ID: "r2", ItemID: "t2", Type: "location"}}
+	var reminderCallCount int
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.TaskList{Results: tasks}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		reminderCallCount++
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("cursor") == "" {
+			next := "page2"
+			if err := json.NewEncoder(w).Encode(wire.ReminderList{Results: remPage1, NextCursor: &next}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
+		} else {
+			if err := json.NewEncoder(w).Encode(wire.ReminderList{Results: remPage2}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	got, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err != nil {
+		t.Fatalf("ListTasks: %v", err)
+	}
+	if reminderCallCount != 2 {
+		t.Errorf("want 2 reminder page calls, got %d", reminderCallCount)
+	}
+	if !got[0].IsLocationTriggered {
+		t.Error("task t1 should be location triggered")
+	}
+}
+
 func TestNew_InvalidBaseURL(t *testing.T) {
 	_, err := todoist.New(todoist.Config{BaseURL: "not a url"}, "tok")
 	if err == nil {
 		t.Error("expected error for invalid base URL")
+	}
+}
+
+func TestListTasks_ServerError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err == nil {
+		t.Error("expected error on 500 response")
+	}
+}
+
+func TestListTasks_ReminderServerError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.TaskList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err == nil {
+		t.Error("expected error on 500 from location reminders")
+	}
+}
+
+func TestListTasks_InvalidResponseBody(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if _, err := w.Write([]byte("not valid json")); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err == nil {
+		t.Error("expected error on invalid JSON response body")
+	}
+}
+
+func TestMoveTask_ServerError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := newTestClient(t, srv.URL).MoveTask(context.Background(), "task1", "proj2")
+	if err == nil {
+		t.Error("expected error on 500 response from move")
+	}
+}
+
+func TestListTasks_ContextCancellation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Never responds — context should cancel first.
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // cancel immediately
+
+	_, err := newTestClient(t, srv.URL).ListTasks(ctx, "p1")
+	if err == nil {
+		t.Error("expected error on cancelled context")
 	}
 }
