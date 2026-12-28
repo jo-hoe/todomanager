@@ -1,0 +1,19 @@
+Thank you for installing {{ .Chart.Name }} {{ .Chart.Version }}!
+
+The CronJob is scheduled to run: {{ .Values.schedule }}
+{{- if .Values.timeZone }}
+Time zone: {{ .Values.timeZone }}
+{{- end }}
+
+To trigger a manual run immediately:
+
+  kubectl create job --from=cronjob/{{ include "todomanager.fullname" . }} \
+    {{ include "todomanager.fullname" . }}-manual-$(date +%s)
+
+To watch the job:
+
+  kubectl get jobs -w
+
+To view logs from the most recent run:
+
+  kubectl logs -l app.kubernetes.io/name={{ include "todomanager.name" . }} --tail=100

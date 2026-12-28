@@ -1,0 +1,104 @@
+# Default values for todomanager.
+
+image:
+  # -- Container image repository
+  repository: ghcr.io/jo-hoe/todomanager
+  # -- Image pull policy
+  pullPolicy: IfNotPresent
+  # -- Image tag; defaults to the chart appVersion when empty
+  tag: ""
+
+# -- Cron schedule in standard 5-field cron format
+schedule: "0 3 * * *"
+
+# -- IANA time zone for the schedule interpretation (e.g. "Europe/Berlin").
+# Requires Kubernetes >= 1.27. Leave empty to use the cluster default (UTC).
+timeZone: ""
+
+# -- Maximum seconds the CronJob controller will try to start a job that missed
+# its scheduled time before giving up
+startingDeadlineSeconds: 120
+
+# -- Number of successfully completed job pods to retain
+successfulJobsHistoryLimit: 1
+
+# -- Number of failed job pods to retain
+failedJobsHistoryLimit: 1
+
+# -- Number of retries before marking a job as failed (backoffLimit)
+backoffLimit: 2
+
+# -- Seconds after job completion before the Job object is automatically deleted
+ttlSecondsAfterFinished: 3600
+
+# -- Maximum seconds a single Job execution may run before it is terminated.
+# The pod receives SIGTERM, which the app handles gracefully via signal.NotifyContext.
+activeDeadlineSeconds: 300
+
+resources:
+  requests:
+    # -- CPU request
+    cpu: 10m
+    # -- Memory request
+    memory: 32Mi
+  limits:
+    # -- CPU limit
+    cpu: 100m
+    # -- Memory limit
+    memory: 64Mi
+
+todoist:
+  # -- Base URL of the Todoist API. Override to point at the mock server in E2E testing.
+  baseUrl: "https://api.todoist.com"
+  # -- Name of an existing Kubernetes Secret containing the Todoist API token.
+  # The Secret must have a key matching existingSecretKey.
+  # Either existingSecret OR token must be set, not both.
+  existingSecret: ""
+  # -- Key within existingSecret that holds the token value
+  existingSecretKey: token
+  # -- Inline Todoist API token (discouraged - prefer existingSecret for GitOps safety).
+  # The chart will create a Secret from this value.
+  # Either existingSecret OR token must be set, not both.
+  token: ""
+
+# -- List of feature instances to run. Each entry requires a name, a type, and
+# a type-specific config block. The mover type moves tasks matching ordered rules
+# from a source project to target projects.
+# Example:
+#   - name: triage
+#     type: mover
+#     config:
+#       sourceProjectId: "220474322"
+#       rules:
+#         - predicate: has-due-date
+#           targetProjectId: "220474330"
+#         - predicate: has-location-reminder
+#           targetProjectId: "220474331"
+features: []
+
+serviceAccount:
+  # -- Whether to create a ServiceAccount for the job pod
+  create: true
+  # -- Name of the ServiceAccount to use. Generated from the release name when empty.
+  name: ""
+
+# -- Annotations to add to the job pod
+podAnnotations: {}
+
+# -- Labels to add to the job pod
+podLabels: {}
+
+# -- Node selector for the job pod
+nodeSelector: {}
+
+# -- Tolerations for the job pod
+tolerations: []
+
+# -- Affinity rules for the job pod
+affinity: {}
+
+# -- Override the chart name
+nameOverride: ""
+
+# -- Override the full release name
+fullnameOverride: ""

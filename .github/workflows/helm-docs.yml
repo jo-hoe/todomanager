@@ -1,0 +1,32 @@
+name: Helm Docs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'charts/todomanager/values.yaml'
+      - 'charts/todomanager/Chart.yaml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'charts/todomanager/values.yaml'
+      - 'charts/todomanager/Chart.yaml'
+
+jobs:
+  helm-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Regenerate helm docs
+        run: |
+          docker run --rm \
+            --volume "$(pwd)/charts:/helm-docs" \
+            jnorwood/helm-docs:latest
+
+      - name: Check for uncommitted README changes
+        run: |
+          git diff --exit-code charts/todomanager/README.md || \
+            (echo "charts/todomanager/README.md is out of date. Run 'make generate-helm-docs' and commit the result." && exit 1)

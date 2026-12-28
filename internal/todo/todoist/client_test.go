@@ -1,0 +1,179 @@
+package todoist_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/jo-hoe/todomanager/internal/todo/todoist"
+	"github.com/jo-hoe/todomanager/internal/todoist/wire"
+)
+
+// newTestClient points a real Client at the given test server URL.
+func newTestClient(t *testing.T, serverURL string) *todoist.Client {
+	t.Helper()
+	c, err := todoist.New(todoist.Config{BaseURL: serverURL}, "test-token")
+	if err != nil {
+		t.Fatalf("todoist.New: %v", err)
+	}
+	return c
+}
+
+// newMockServer creates a simple httptest server with static task and reminder pages.
+func newMockServer(t *testing.T, tasks []wire.Task, reminders []wire.Reminder) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.TaskList{Results: tasks}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{Results: reminders}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	return httptest.NewServer(mux)
+}
+
+func TestListTasks_SinglePage(t *testing.T) {
+	tasks := []wire.Task{
+		{ID: "1", ProjectID: "p1", Content: "task with due", Due: &wire.Due{Date: "2024-01-01"}},
+		{ID: "2", ProjectID: "p1", Content: "plain task"},
+	}
+	reminders := []wire.Reminder{
+		{ID: "r1", ItemID: "2", Type: "location"},
+	}
+	srv := newMockServer(t, tasks, reminders)
+	defer srv.Close()
+
+	got, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err != nil {
+		t.Fatalf("ListTasks: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("want 2 tasks, got %d", len(got))
+	}
+	if !got[0].HasDueDate {
+		t.Error("task 1: want HasDueDate=true")
+	}
+	if got[0].IsLocationTriggered {
+		t.Error("task 1: want IsLocationTriggered=false")
+	}
+	if got[1].HasDueDate {
+		t.Error("task 2: want HasDueDate=false")
+	}
+	if !got[1].IsLocationTriggered {
+		t.Error("task 2: want IsLocationTriggered=true")
+	}
+}
+
+func TestListTasks_Pagination(t *testing.T) {
+	page1 := []wire.Task{{ID: "1", ProjectID: "p1", Content: "a"}}
+	page2 := []wire.Task{{ID: "2", ProjectID: "p1", Content: "b"}}
+	var taskCallCount int
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		taskCallCount++
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("cursor") == "" {
+			next := "next-page"
+			if err := json.NewEncoder(w).Encode(wire.TaskList{Results: page1, NextCursor: &next}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
+		} else {
+			if err := json.NewEncoder(w).Encode(wire.TaskList{Results: page2}); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	got, err := newTestClient(t, srv.URL).ListTasks(context.Background(), "p1")
+	if err != nil {
+		t.Fatalf("ListTasks: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("want 2 tasks across pages, got %d", len(got))
+	}
+	if taskCallCount != 2 {
+		t.Errorf("want 2 task-page calls, got %d", taskCallCount)
+	}
+}
+
+func TestMoveTask(t *testing.T) {
+	var gotPath string
+	var gotBody wire.MoveRequest
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.Task{ID: "task1", ProjectID: "target-proj"}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := newTestClient(t, srv.URL).MoveTask(context.Background(), "task1", "target-proj")
+	if err != nil {
+		t.Fatalf("MoveTask: %v", err)
+	}
+	if gotPath != "/api/v1/tasks/task1/move" {
+		t.Errorf("want path /api/v1/tasks/task1/move, got %s", gotPath)
+	}
+	if gotBody.ProjectID != "target-proj" {
+		t.Errorf("want ProjectID=target-proj, got %s", gotBody.ProjectID)
+	}
+}
+
+func TestBearerTokenHeader(t *testing.T) {
+	var gotAuth string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.TaskList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	mux.HandleFunc("/api/v1/location_reminders", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.ReminderList{}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c, err := todoist.New(todoist.Config{BaseURL: srv.URL}, "my-secret-token")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	_, _ = c.ListTasks(context.Background(), "p1")
+	if gotAuth != "Bearer my-secret-token" {
+		t.Errorf("want 'Bearer my-secret-token', got %q", gotAuth)
+	}
+}
+
+func TestNew_InvalidBaseURL(t *testing.T) {
+	_, err := todoist.New(todoist.Config{BaseURL: "not a url"}, "tok")
+	if err == nil {
+		t.Error("expected error for invalid base URL")
+	}
+}
