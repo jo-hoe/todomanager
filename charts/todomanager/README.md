@@ -1,6 +1,6 @@
 # todomanager
 
-![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 1.1.0](https://img.shields.io/badge/Version-1.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist and Microsoft To Do tasks
 
@@ -39,12 +39,16 @@ A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for mana
 | startingDeadlineSeconds | int | `120` | Maximum seconds the CronJob controller will try to start a job that missed its scheduled time before giving up |
 | successfulJobsHistoryLimit | int | `1` | Number of successfully completed job pods to retain |
 | timeZone | string | `""` | IANA time zone for the schedule interpretation (e.g. "Europe/Berlin"). Requires Kubernetes >= 1.27. Leave empty to use the cluster default (UTC). |
+| todoist.authMode | string | `"token"` | Authentication mode: "token" (default) or "oauth". token: personal API token mounted as a file (todoist.secrets must hold the token). oauth: OAuth2 refresh-token flow; todoist.secrets must hold the credentials JSON   produced by cmd/todoist-auth. Set todoist.credentialsPath if using a custom mount. |
 | todoist.baseUrl | string | `"https://api.todoist.com"` | Base URL of the Todoist API. Override to point at the mock server in E2E testing. |
-| todoist.secrets.create | bool | `false` | Create a Kubernetes Secret from the base64-encoded token value. Set to true and provide tokenBase64 when you want the chart to manage the Secret. Either create=true (with tokenBase64) OR name must be set, not both. |
-| todoist.secrets.mountPath | string | `"/run/secrets/todoist"` | Mount path for the token Secret inside the container. |
-| todoist.secrets.name | string | `""` | Name of an existing Kubernetes Secret containing the Todoist API token. The Secret must have a key matching tokenFilename. Used when create=false. |
-| todoist.secrets.tokenBase64 | string | `""` | Base64-encoded Todoist API token (run: echo -n 'your-token' | base64). Only used when create=true. |
-| todoist.secrets.tokenFilename | string | `"token"` | Key name inside the Secret that holds the token. |
+| todoist.credentialsPath | string | `""` | Path to the mounted OAuth2 credentials JSON file (oauth mode only). Defaults to the mount path + credentialsFilename when empty. |
+| todoist.secrets.create | bool | `false` | Create a Kubernetes Secret from the base64-encoded value. For token mode: provide tokenBase64 (a base64-encoded API token). For oauth mode: provide credentialsBase64 (base64-encoded credentials.json). Either create=true (with the base64 value) OR name must be set, not both. |
+| todoist.secrets.credentialsBase64 | string | `""` | Base64-encoded credentials.json from cmd/todoist-auth (oauth mode). Only used when create=true and authMode=oauth. |
+| todoist.secrets.credentialsFilename | string | `"credentials"` | Key name inside the Secret that holds the credentials JSON (oauth mode). |
+| todoist.secrets.mountPath | string | `""` | Mount path for the Secret inside the container. token mode default: /run/secrets/todoist oauth mode default: /run/secrets/todoist-oauth |
+| todoist.secrets.name | string | `""` | Name of an existing Kubernetes Secret. Used when create=false. |
+| todoist.secrets.tokenBase64 | string | `""` | Base64-encoded Todoist API token (token mode, run: echo -n 'your-token' | base64). Only used when create=true and authMode=token. |
+| todoist.secrets.tokenFilename | string | `"token"` | Key name inside the Secret that holds the token (token mode). |
 | tolerations | list | `[]` | Tolerations for the job pod |
 | ttlSecondsAfterFinished | int | `3600` | Seconds after job completion before the Job object is automatically deleted |
 

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/jo-hoe/todomanager/internal/mstodomock"
 	"github.com/jo-hoe/todomanager/internal/todo"
 	mstodocreds "github.com/jo-hoe/todomanager/internal/todo/mstodo"
+	todoistcreds "github.com/jo-hoe/todomanager/internal/todo/todoist"
 )
 
 // newMSTodoHandler returns an mstodomock handler seeded for E2E-style testing.
@@ -115,7 +117,7 @@ func TestRun_UsesRealTodoistClient(t *testing.T) {
 			})},
 		},
 	}
-	if err := app.Run(context.Background(), cfg, "dummy-token", nil, slog.Default()); err != nil {
+	if err := app.Run(context.Background(), cfg, app.Secrets{TodoistToken: "dummy-token"}, slog.Default()); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if got := len(h.RecordedMoves()); got != 2 {
@@ -143,7 +145,7 @@ func TestRun_InvalidBaseURL(t *testing.T) {
 			{Name: "x", Type: "mover"},
 		},
 	}
-	if err := app.Run(context.Background(), cfg, "tok", nil, slog.Default()); err == nil {
+	if err := app.Run(context.Background(), cfg, app.Secrets{TodoistToken: "tok"}, slog.Default()); err == nil {
 		t.Error("expected error for invalid base URL")
 	}
 }
@@ -173,7 +175,7 @@ func TestRun_MSTodoBackend_RunsEmojiFeature(t *testing.T) {
 		Tenant:       "consumers",
 	}
 
-	if err := app.Run(context.Background(), cfg, "", creds, slog.Default()); err != nil {
+	if err := app.Run(context.Background(), cfg, app.Secrets{MSTodo: creds}, slog.Default()); err != nil {
 		t.Fatalf("Run (mstodo backend): %v", err)
 	}
 }
@@ -185,7 +187,70 @@ func TestRun_MSTodoBackend_NilCredentials_ReturnsError(t *testing.T) {
 			{Name: "x", Type: "emoji"},
 		},
 	}
-	if err := app.Run(context.Background(), cfg, "", nil, slog.Default()); err == nil {
+	if err := app.Run(context.Background(), cfg, app.Secrets{}, slog.Default()); err == nil {
 		t.Error("expected error when mstodo credentials are nil")
+	}
+}
+
+func TestRun_TodoistOAuthMode_RunsFeature(t *testing.T) {
+	// Tests app.Run with authMode=oauth for the Todoist backend.
+	// Points both the Graph API and the token endpoint at the in-process Todoist mock +
+	// a fake token server.
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token":  "fake-token",
+			"refresh_token": "fake-refresh",
+			"token_type":    "Bearer",
+			"expires_in":    3600,
+		})
+	}))
+	defer tokenSrv.Close()
+
+	tasks, reminders := mockserver.DefaultSeed()
+	h := mockserver.NewHandler(tasks, reminders, slog.Default())
+	apiSrv := httptest.NewServer(h)
+	defer apiSrv.Close()
+
+	cfg := &config.Config{
+		Todoist: config.TodoistConfig{
+			BaseURL:  apiSrv.URL,
+			AuthMode: config.AuthModeOAuth,
+			TokenURL: tokenSrv.URL + "/token",
+		},
+		Features: []feature.Config{
+			{Name: "triage", Type: "mover", Config: buildRawNode(map[string]any{
+				"sourceProjectId": "e2e-source",
+				"rules": []map[string]string{
+					{"predicate": "has-due-date", "targetProjectId": "e2e-deferred"},
+					{"predicate": "has-location-reminder", "targetProjectId": "e2e-location"},
+				},
+			})},
+		},
+	}
+	oauthCreds := &todoistcreds.Credentials{
+		ClientID:     "test-client",
+		ClientSecret: "test-secret",
+		RefreshToken: "test-refresh",
+	}
+	secrets := app.Secrets{TodoistOAuth: oauthCreds}
+
+	if err := app.Run(context.Background(), cfg, secrets, slog.Default()); err != nil {
+		t.Fatalf("Run (todoist oauth): %v", err)
+	}
+	if got := len(h.RecordedMoves()); got != 2 {
+		t.Fatalf("want 2 moves via oauth client, got %d", got)
+	}
+}
+
+func TestRun_TodoistOAuthMode_NilCredentials_ReturnsError(t *testing.T) {
+	cfg := &config.Config{
+		Todoist: config.TodoistConfig{AuthMode: config.AuthModeOAuth},
+		Features: []feature.Config{
+			{Name: "x", Type: "mover"},
+		},
+	}
+	if err := app.Run(context.Background(), cfg, app.Secrets{}, slog.Default()); err == nil {
+		t.Error("expected error when todoist oauth credentials are nil")
 	}
 }

@@ -54,21 +54,36 @@ resources:
 todoist:
   # -- Base URL of the Todoist API. Override to point at the mock server in E2E testing.
   baseUrl: "https://api.todoist.com"
+  # -- Authentication mode: "token" (default) or "oauth".
+  # token: personal API token mounted as a file (todoist.secrets must hold the token).
+  # oauth: OAuth2 refresh-token flow; todoist.secrets must hold the credentials JSON
+  #   produced by cmd/todoist-auth. Set todoist.credentialsPath if using a custom mount.
+  authMode: "token"
+  # -- Path to the mounted OAuth2 credentials JSON file (oauth mode only).
+  # Defaults to the mount path + credentialsFilename when empty.
+  credentialsPath: ""
   secrets:
-    # -- Create a Kubernetes Secret from the base64-encoded token value.
-    # Set to true and provide tokenBase64 when you want the chart to manage the Secret.
-    # Either create=true (with tokenBase64) OR name must be set, not both.
+    # -- Create a Kubernetes Secret from the base64-encoded value.
+    # For token mode: provide tokenBase64 (a base64-encoded API token).
+    # For oauth mode: provide credentialsBase64 (base64-encoded credentials.json).
+    # Either create=true (with the base64 value) OR name must be set, not both.
     create: false
-    # -- Name of an existing Kubernetes Secret containing the Todoist API token.
-    # The Secret must have a key matching tokenFilename. Used when create=false.
+    # -- Name of an existing Kubernetes Secret. Used when create=false.
     name: ""
-    # -- Base64-encoded Todoist API token (run: echo -n 'your-token' | base64).
-    # Only used when create=true.
+    # -- Base64-encoded Todoist API token (token mode, run: echo -n 'your-token' | base64).
+    # Only used when create=true and authMode=token.
     tokenBase64: ""
-    # -- Key name inside the Secret that holds the token.
+    # -- Key name inside the Secret that holds the token (token mode).
     tokenFilename: "token"
-    # -- Mount path for the token Secret inside the container.
-    mountPath: "/run/secrets/todoist"
+    # -- Base64-encoded credentials.json from cmd/todoist-auth (oauth mode).
+    # Only used when create=true and authMode=oauth.
+    credentialsBase64: ""
+    # -- Key name inside the Secret that holds the credentials JSON (oauth mode).
+    credentialsFilename: "credentials"
+    # -- Mount path for the Secret inside the container.
+    # token mode default: /run/secrets/todoist
+    # oauth mode default: /run/secrets/todoist-oauth
+    mountPath: ""
 
 mstodo:
   # -- Base URL of the Microsoft Graph API. Override for E2E testing.

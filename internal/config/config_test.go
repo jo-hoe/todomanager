@@ -196,6 +196,97 @@ func TestLoadMSTodoCredentials_Valid(t *testing.T) {
 	}
 }
 
+func TestLoad_TodoistOAuthMode_Valid(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+todoist:
+  authMode: oauth
+  credentialsPath: "/run/secrets/todoist-oauth/credentials"
+features:
+  - name: prettify
+    type: emoji
+    config:
+      sourceProjectId: "1"
+`)
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Todoist.AuthMode != config.AuthModeOAuth {
+		t.Errorf("want authMode=oauth, got %s", cfg.Todoist.AuthMode)
+	}
+	if cfg.Todoist.CredentialsPath != "/run/secrets/todoist-oauth/credentials" {
+		t.Errorf("unexpected credentialsPath: %s", cfg.Todoist.CredentialsPath)
+	}
+}
+
+func TestLoad_InvalidAuthMode(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+todoist:
+  authMode: badmode
+features:
+  - name: x
+    type: mover
+`)
+	if _, err := config.Load(path); err == nil {
+		t.Error("expected error for invalid authMode")
+	}
+}
+
+func TestLoad_DefaultAuthModeIsToken(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+features:
+  - name: x
+    type: mover
+`)
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Todoist.AuthMode != config.AuthModeToken {
+		t.Errorf("want default authMode=token, got %s", cfg.Todoist.AuthMode)
+	}
+}
+
+func TestLoadTodoistOAuthCredentials_Valid(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"clientId":"cid","clientSecret":"cs","refreshToken":"rt"}`)
+	creds, err := config.LoadTodoistOAuthCredentials(path)
+	if err != nil {
+		t.Fatalf("LoadTodoistOAuthCredentials: %v", err)
+	}
+	if creds.ClientID != "cid" {
+		t.Errorf("want clientId=cid, got %s", creds.ClientID)
+	}
+	if creds.RefreshToken != "rt" {
+		t.Errorf("want refreshToken=rt, got %s", creds.RefreshToken)
+	}
+}
+
+func TestLoadTodoistOAuthCredentials_MissingClientID(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"refreshToken":"rt"}`)
+	if _, err := config.LoadTodoistOAuthCredentials(path); err == nil {
+		t.Error("expected error for missing clientId")
+	}
+}
+
+func TestLoadTodoistOAuthCredentials_MissingRefreshToken(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"clientId":"cid"}`)
+	if _, err := config.LoadTodoistOAuthCredentials(path); err == nil {
+		t.Error("expected error for missing refreshToken")
+	}
+}
+
+func TestLoadTodoistOAuthCredentials_FileNotFound(t *testing.T) {
+	if _, err := config.LoadTodoistOAuthCredentials("/nonexistent/creds"); err == nil {
+		t.Error("expected error for missing credentials file")
+	}
+}
+
 func TestLoadMSTodoCredentials_MissingClientID(t *testing.T) {
 	dir := t.TempDir()
 	path := writeFile(t, dir, "credentials", `{"refreshToken":"rt"}`)

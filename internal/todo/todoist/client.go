@@ -32,27 +32,45 @@ type Client struct {
 	httpClient *http.Client
 }
 
-// New constructs a Client. The token is injected via a RoundTripper and is
-// never stored in a URL or logged. Returns an error if BaseURL is invalid.
+// parseBase validates and normalises a base URL.
+func parseBase(rawURL string) (string, error) {
+	if rawURL == "" {
+		rawURL = defaultBaseURL
+	}
+	rawURL = strings.TrimRight(rawURL, "/")
+	if _, err := url.ParseRequestURI(rawURL); err != nil {
+		return "", fmt.Errorf("todoist: invalid base URL %q: %w", rawURL, err)
+	}
+	return rawURL, nil
+}
+
+// New constructs a Client for token-based authentication. The token is injected
+// via a RoundTripper and is never stored in a URL or logged.
+// Returns an error if BaseURL is invalid.
 func New(cfg Config, token string) (*Client, error) {
-	base := cfg.BaseURL
-	if base == "" {
-		base = defaultBaseURL
+	base, err := parseBase(cfg.BaseURL)
+	if err != nil {
+		return nil, err
 	}
-	base = strings.TrimRight(base, "/")
-	if _, err := url.ParseRequestURI(base); err != nil {
-		return nil, fmt.Errorf("todoist: invalid base URL %q: %w", base, err)
-	}
-	return &Client{
-		baseURL: base,
-		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
-			Transport: &bearerTransport{
-				token: token,
-				base:  http.DefaultTransport,
-			},
+	hc := &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &bearerTransport{
+			token: token,
+			base:  http.DefaultTransport,
 		},
-	}, nil
+	}
+	return &Client{baseURL: base, httpClient: hc}, nil
+}
+
+// NewWithHTTPClient constructs a Client using a pre-built *http.Client, which
+// may be an OAuth2 auto-refreshing client. Use this for oauth auth mode.
+// Returns an error if BaseURL is invalid.
+func NewWithHTTPClient(cfg Config, httpClient *http.Client) (*Client, error) {
+	base, err := parseBase(cfg.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{baseURL: base, httpClient: httpClient}, nil
 }
 
 // ListTasks returns all tasks in sourceProjectID.
