@@ -16,6 +16,7 @@ import (
 
 	"github.com/jo-hoe/todomanager/internal/feature"
 	"github.com/jo-hoe/todomanager/internal/todo/mstodo"
+	"github.com/jo-hoe/todomanager/internal/todo/todoist"
 )
 
 const (
@@ -24,6 +25,10 @@ const (
 	BackendTodoist = "todoist"
 	// BackendMSTodo selects the Microsoft To Do backend.
 	BackendMSTodo = "mstodo"
+	// AuthModeToken selects personal-token authentication.
+	AuthModeToken = "token"
+	// AuthModeOAuth selects OAuth2 refresh-token authentication.
+	AuthModeOAuth = "oauth"
 )
 
 // TodoistConfig holds connection settings for the Todoist backend.
@@ -31,6 +36,17 @@ type TodoistConfig struct {
 	// BaseURL is the root URL of the Todoist API.
 	// Defaults to https://api.todoist.com. Override to point at the mock in E2E.
 	BaseURL string `yaml:"baseUrl"`
+	// AuthMode selects the authentication mode: "token" (default) or "oauth".
+	// token: personal API token mounted as a file (TOKEN_PATH env or /run/secrets/todoist/token).
+	// oauth: OAuth2 refresh-token flow; credentials mounted at CredentialsPath.
+	AuthMode string `yaml:"authMode"`
+	// TokenURL is the OAuth2 token endpoint override for tests.
+	// Defaults to https://api.todoist.com/oauth/access_token when empty.
+	TokenURL string `yaml:"tokenUrl"`
+	// CredentialsPath is the path to the mounted OAuth2 credentials JSON file.
+	// Defaults to /run/secrets/todoist-oauth/credentials when empty.
+	// Only used when AuthMode is "oauth".
+	CredentialsPath string `yaml:"credentialsPath"`
 }
 
 // MSTodoConfig holds connection settings for the Microsoft To Do backend.
@@ -112,12 +128,35 @@ func LoadMSTodoCredentials(path string) (*mstodo.Credentials, error) {
 	return &creds, nil
 }
 
+// LoadTodoistOAuthCredentials reads and parses the Todoist OAuth2 credentials JSON file at path.
+// The returned struct is owned by the todoist package to avoid an import cycle.
+func LoadTodoistOAuthCredentials(path string) (*todoist.Credentials, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // path comes from a trusted env var, not user input
+	if err != nil {
+		return nil, fmt.Errorf("config: read todoist oauth credentials from %s: %w", path, err)
+	}
+	var creds todoist.Credentials
+	if err := json.Unmarshal(data, &creds); err != nil {
+		return nil, fmt.Errorf("config: parse todoist oauth credentials from %s: %w", path, err)
+	}
+	if creds.ClientID == "" {
+		return nil, fmt.Errorf("config: todoist oauth credentials in %s: clientId is required", path)
+	}
+	if creds.RefreshToken == "" {
+		return nil, fmt.Errorf("config: todoist oauth credentials in %s: refreshToken is required", path)
+	}
+	return &creds, nil
+}
+
 func applyDefaults(cfg *Config) {
 	if cfg.Backend == "" {
 		cfg.Backend = BackendTodoist
 	}
 	if cfg.Todoist.BaseURL == "" {
 		cfg.Todoist.BaseURL = defaultTodoistBaseURL
+	}
+	if cfg.Todoist.AuthMode == "" {
+		cfg.Todoist.AuthMode = AuthModeToken
 	}
 }
 
@@ -128,6 +167,14 @@ func validate(cfg *Config) error {
 		// valid
 	default:
 		errs = append(errs, fmt.Errorf("backend %q is not supported; valid values: todoist, mstodo", cfg.Backend))
+	}
+	if cfg.Backend == BackendTodoist {
+		switch cfg.Todoist.AuthMode {
+		case AuthModeToken, AuthModeOAuth:
+			// valid
+		default:
+			errs = append(errs, fmt.Errorf("todoist.authMode %q is not supported; valid values: token, oauth", cfg.Todoist.AuthMode))
+		}
 	}
 	if len(cfg.Features) == 0 {
 		errs = append(errs, errors.New("at least one feature must be configured"))

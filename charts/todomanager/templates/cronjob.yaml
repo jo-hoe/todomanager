@@ -71,7 +71,7 @@ spec:
                   {{- if eq .Values.backend "mstodo" }}
                   mountPath: {{ .Values.mstodo.secrets.mountPath | default "/run/secrets/mstodo" }}
                   {{- else }}
-                  mountPath: {{ .Values.todoist.secrets.mountPath | default "/run/secrets/todoist" }}
+                  mountPath: {{ include "todomanager.todoistMountPath" . | trim }}
                   {{- end }}
                   readOnly: true
           volumes:
@@ -88,6 +88,9 @@ spec:
                   {{- if eq .Values.backend "mstodo" }}
                   - key: {{ .Values.mstodo.secrets.credentialsFilename | default "credentials" }}
                     path: {{ .Values.mstodo.secrets.credentialsFilename | default "credentials" }}
+                  {{- else if eq (.Values.todoist.authMode | default "token") "oauth" }}
+                  - key: {{ .Values.todoist.secrets.credentialsFilename | default "credentials" }}
+                    path: {{ .Values.todoist.secrets.credentialsFilename | default "credentials" }}
                   {{- else }}
                   - key: {{ .Values.todoist.secrets.tokenFilename | default "token" }}
                     path: {{ .Values.todoist.secrets.tokenFilename | default "token" }}

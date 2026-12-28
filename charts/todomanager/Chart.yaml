@@ -4,7 +4,7 @@ description: A Helm chart for todomanager - a generic, extensible Kubernetes Cro
 
 type: application
 
-version: 1.0.0
+version: 1.1.0
 
 # Application version - must match the Docker image tag
 appVersion: "0.1.0"

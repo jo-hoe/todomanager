@@ -12,7 +12,6 @@ import (
 
 	"github.com/jo-hoe/todomanager/internal/app"
 	"github.com/jo-hoe/todomanager/internal/config"
-	"github.com/jo-hoe/todomanager/internal/todo/mstodo"
 )
 
 func main() {
@@ -35,30 +34,50 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	// Load the secret for the active backend from its mounted file.
-	var token string
-	var creds *mstodo.Credentials
+	secrets, err := loadSecrets(cfg)
+	if err != nil {
+		return err
+	}
+
+	return app.Run(ctx, cfg, secrets, log)
+}
+
+// loadSecrets reads the secret file(s) required by the active backend and auth mode.
+func loadSecrets(cfg *config.Config) (app.Secrets, error) {
 	switch cfg.Backend {
 	case config.BackendMSTodo:
 		credPath := cfg.MSTodo.CredentialsPath
 		if credPath == "" {
 			credPath = "/run/secrets/mstodo/credentials" //nolint:gosec // well-known mount path, not a hardcoded credential
 		}
-		c, loadErr := config.LoadMSTodoCredentials(credPath)
-		if loadErr != nil {
-			return loadErr
+		creds, err := config.LoadMSTodoCredentials(credPath)
+		if err != nil {
+			return app.Secrets{}, err
 		}
-		creds = c
-	default: // todoist
-		tokenPath := envOrDefault("TOKEN_PATH", "/run/secrets/todoist/token")
-		t, loadErr := config.LoadToken(tokenPath)
-		if loadErr != nil {
-			return loadErr
-		}
-		token = t
-	}
+		return app.Secrets{MSTodo: creds}, nil
 
-	return app.Run(ctx, cfg, token, creds, log)
+	default: // todoist
+		switch cfg.Todoist.AuthMode {
+		case config.AuthModeOAuth:
+			credPath := cfg.Todoist.CredentialsPath
+			if credPath == "" {
+				credPath = "/run/secrets/todoist-oauth/credentials" //nolint:gosec // well-known mount path
+			}
+			creds, err := config.LoadTodoistOAuthCredentials(credPath)
+			if err != nil {
+				return app.Secrets{}, err
+			}
+			return app.Secrets{TodoistOAuth: creds}, nil
+
+		default: // token
+			tokenPath := envOrDefault("TOKEN_PATH", "/run/secrets/todoist/token")
+			token, err := config.LoadToken(tokenPath)
+			if err != nil {
+				return app.Secrets{}, err
+			}
+			return app.Secrets{TodoistToken: token}, nil
+		}
+	}
 }
 
 func envOrDefault(key, defaultVal string) string {

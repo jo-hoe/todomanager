@@ -15,6 +15,10 @@ data:
     {{- else }}
     todoist:
       baseUrl: {{ .Values.todoist.baseUrl | quote }}
+      authMode: {{ .Values.todoist.authMode | default "token" | quote }}
+      {{- if eq (.Values.todoist.authMode | default "token") "oauth" }}
+      credentialsPath: {{ if .Values.todoist.credentialsPath }}{{ .Values.todoist.credentialsPath | quote }}{{ else }}{{ printf "%s/%s" (include "todomanager.todoistMountPath" . | trim) (.Values.todoist.secrets.credentialsFilename | default "credentials") | quote }}{{ end }}
+      {{- end }}
     {{- end }}
     features:
       {{- if .Values.features }}

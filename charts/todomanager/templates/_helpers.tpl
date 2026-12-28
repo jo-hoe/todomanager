@@ -88,14 +88,34 @@ For mstodo backend:  uses mstodo.secrets.{create,name,credentialsBase64}
   {{- if and .Values.todoist.secrets.create .Values.todoist.secrets.name }}
     {{- fail "todomanager: set either todoist.secrets.create or todoist.secrets.name, not both" }}
   {{- else if .Values.todoist.secrets.create }}
-    {{- if not .Values.todoist.secrets.tokenBase64 }}
-      {{- fail "todomanager: todoist.secrets.tokenBase64 is required when todoist.secrets.create=true" }}
+    {{- if eq (.Values.todoist.authMode | default "token") "oauth" }}
+      {{- if not .Values.todoist.secrets.credentialsBase64 }}
+        {{- fail "todomanager: todoist.secrets.credentialsBase64 is required when create=true and authMode=oauth" }}
+      {{- end }}
+    {{- else }}
+      {{- if not .Values.todoist.secrets.tokenBase64 }}
+        {{- fail "todomanager: todoist.secrets.tokenBase64 is required when create=true and authMode=token" }}
+      {{- end }}
     {{- end }}
-    {{- include "todomanager.fullname" . }}-todoist-token
+    {{- include "todomanager.fullname" . }}-todoist-secret
   {{- else if .Values.todoist.secrets.name }}
     {{- .Values.todoist.secrets.name }}
   {{- else }}
     {{- fail "todomanager: set either todoist.secrets.create or todoist.secrets.name for the todoist backend" }}
   {{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Compute the effective mount path for the todoist secret.
+Defaults based on authMode: token -> /run/secrets/todoist, oauth -> /run/secrets/todoist-oauth.
+*/}}
+{{- define "todomanager.todoistMountPath" -}}
+{{- if .Values.todoist.secrets.mountPath }}
+{{- .Values.todoist.secrets.mountPath }}
+{{- else if eq (.Values.todoist.authMode | default "token") "oauth" }}
+/run/secrets/todoist-oauth
+{{- else }}
+/run/secrets/todoist
 {{- end }}
 {{- end }}
