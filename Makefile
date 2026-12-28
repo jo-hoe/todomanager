@@ -74,4 +74,4 @@ e2e: start-k3d ## run full E2E: deploy to k3d, trigger job, assert results
 	@kubectl wait --for=condition=complete job/$(IMAGE_NAME)-e2e --timeout=120s
 	@echo "Running E2E assertions..."
 	@MOCK_URL=http://localhost:8081 go test -tags e2e -v $(ROOT_DIR)test/e2e/...
-	@pkill -f "kubectl port-forward svc/todoist-mock" || true
+	@taskkill //F //IM kubectl.exe >NUL 2>&1 || true
