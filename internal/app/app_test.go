@@ -25,7 +25,7 @@ func configWithMover(sourceID, deferredID, locationID string) *config.Config {
 		},
 	})
 	return &config.Config{
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{Name: "triage", Type: "mover", Config: raw},
 		},
 	}
@@ -76,7 +76,7 @@ func TestRunWithClient_MovesExpectedTasks(t *testing.T) {
 
 func TestRunWithClient_UnknownFeatureType(t *testing.T) {
 	cfg := &config.Config{
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{Name: "x", Type: "nonexistent"},
 		},
 	}
@@ -96,7 +96,7 @@ func TestRun_UsesRealTodoistClient(t *testing.T) {
 
 	cfg := &config.Config{
 		Todoist: config.TodoistConfig{BaseURL: srv.URL},
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{Name: "triage", Type: "mover", Config: buildRawNode(map[string]any{
 				"sourceProjectId": "e2e-source",
 				"rules": []map[string]string{
@@ -130,7 +130,7 @@ func TestRunWithClient_FeatureErrorAggregated(t *testing.T) {
 func TestRun_InvalidBaseURL(t *testing.T) {
 	cfg := &config.Config{
 		Todoist: config.TodoistConfig{BaseURL: "not a url"},
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{Name: "x", Type: "mover"},
 		},
 	}

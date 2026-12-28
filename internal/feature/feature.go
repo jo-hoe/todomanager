@@ -35,8 +35,8 @@ type Feature interface {
 // Each feature type registers exactly one Factory.
 type Factory func(deps Deps, raw yaml.Node) (Feature, error)
 
-// FeatureConfig mirrors one entry of the YAML `features:` list.
-type FeatureConfig struct {
+// Config mirrors one entry of the YAML `features:` list.
+type Config struct {
 	Name   string    `yaml:"name"`
 	Type   string    `yaml:"type"`
 	Config yaml.Node `yaml:"config"`
@@ -45,9 +45,9 @@ type FeatureConfig struct {
 // Registry maps YAML type names to their Factory functions.
 type Registry map[string]Factory
 
-// Build constructs the Feature for the given FeatureConfig using the registered Factory.
+// Build constructs the Feature for the given Config using the registered Factory.
 // Returns an error if the type is unknown or the factory fails.
-func (r Registry) Build(fc FeatureConfig, base Deps) (Feature, error) {
+func (r Registry) Build(fc Config, base Deps) (Feature, error) {
 	factory, ok := r[fc.Type]
 	if !ok {
 		return nil, fmt.Errorf("unknown feature type %q", fc.Type)

@@ -30,13 +30,13 @@ type TodoistConfig struct {
 
 // Config is the top-level application configuration loaded from the YAML file.
 type Config struct {
-	Todoist  TodoistConfig           `yaml:"todoist"`
-	Features []feature.FeatureConfig `yaml:"features"`
+	Todoist  TodoistConfig    `yaml:"todoist"`
+	Features []feature.Config `yaml:"features"`
 }
 
 // Load reads and validates the YAML config file at path.
 func Load(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // path comes from a trusted env var, not user input
 	if err != nil {
 		return nil, fmt.Errorf("config: read %s: %w", path, err)
 	}
@@ -57,7 +57,7 @@ func Load(path string) (*Config, error) {
 // The token is trimmed of surrounding whitespace. Returns an error if the file
 // is missing or the resulting value is empty.
 func LoadToken(tokenPath string) (string, error) {
-	data, err := os.ReadFile(tokenPath)
+	data, err := os.ReadFile(tokenPath) //nolint:gosec // tokenPath comes from a trusted env var, not user input
 	if err != nil {
 		return "", fmt.Errorf("config: read token from %s: %w", tokenPath, err)
 	}

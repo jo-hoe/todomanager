@@ -3,12 +3,48 @@ version: "2"
 linters:
   default: none
   enable:
+    # --- original linters ---
     - errcheck
     - govet
     - staticcheck
     - unused
     - ineffassign
+    # --- new linters ---
+    - dupl          # code duplication detection
+    - gocyclo       # cyclomatic complexity
+    - gosec         # security checks (G-rules)
+    - misspell      # spelling mistakes in comments/strings
+    - bodyclose     # HTTP response body not closed
+    - gocritic      # broad style/performance/correctness checks
+    - noctx         # HTTP requests/db calls without context.Context
+    - revive        # drop-in golint replacement
+    - unconvert     # unnecessary type conversions
+    - wrapcheck     # errors from external packages should be wrapped
+
+  settings:
+    dupl:
+      threshold: 150
+    gocyclo:
+      min-complexity: 15
+
+  exclusions:
+    rules:
+      # Test files: relax noctx, revive doc requirements, wrapcheck, dupl
+      - path: "_test\\.go$"
+        linters:
+          - noctx
+          - revive
+          - wrapcheck
+          - dupl
+      # cmd entry points are the top-level error boundary; wrapping adds no value
+      - path: "^cmd/"
+        linters:
+          - wrapcheck
 
 formatters:
   enable:
     - gofmt
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
