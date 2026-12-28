@@ -161,6 +161,30 @@ func TestMover_ContextCancellationStopsLoop(t *testing.T) {
 	}
 }
 
+func TestFactory_MissingTargetProjectID(t *testing.T) {
+	const cfg = `
+sourceProjectId: "s"
+rules:
+  - predicate: has-due-date
+    targetProjectId: ""
+`
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte(cfg), &node); err != nil {
+		t.Fatalf("yaml.Unmarshal: %v", err)
+	}
+	_, err := mover.Factory(feature.Deps{Predicates: predicate.BuiltIns()}, *node.Content[0])
+	if err == nil {
+		t.Error("expected error for empty targetProjectId")
+	}
+}
+
+func TestFeature_Name(t *testing.T) {
+	f := buildFeature(t, todo.NewFake(nil), defaultConfig)
+	if f.Name() != "test-instance" {
+		t.Errorf("want Name=test-instance, got %s", f.Name())
+	}
+}
+
 func TestFactory_MissingSourceProjectID(t *testing.T) {
 	var node yaml.Node
 	if err := yaml.Unmarshal([]byte(`rules: [{predicate: has-due-date, targetProjectId: x}]`), &node); err != nil {
@@ -188,5 +212,26 @@ rules:
 	_, err := mover.Factory(feature.Deps{Predicates: predicate.BuiltIns()}, raw)
 	if err == nil {
 		t.Error("expected error for unknown predicate")
+	}
+}
+
+func TestFactory_DecodeError(t *testing.T) {
+	// A scalar node (not a mapping) causes Decode to fail.
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte(`"just a string"`), &node); err != nil {
+		t.Fatalf("yaml.Unmarshal: %v", err)
+	}
+	_, err := mover.Factory(feature.Deps{Predicates: predicate.BuiltIns()}, *node.Content[0])
+	if err == nil {
+		t.Error("expected decode error for non-mapping node")
+	}
+}
+
+func TestMover_ListTasksError(t *testing.T) {
+	fake := todo.NewFake(nil)
+	fake.ListErr = errors.New("list failed")
+	f := buildFeature(t, fake, defaultConfig)
+	if err := f.Run(context.Background()); err == nil {
+		t.Error("expected error when ListTasks fails")
 	}
 }
