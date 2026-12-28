@@ -2,7 +2,6 @@
 
 [![Test Status](https://github.com/jo-hoe/todomanager/workflows/test/badge.svg)](https://github.com/jo-hoe/todomanager/actions?workflow=test)
 [![Lint Status](https://github.com/jo-hoe/todomanager/workflows/lint/badge.svg)](https://github.com/jo-hoe/todomanager/actions?workflow=lint)
-[![Go Report Card](https://goreportcard.com/badge/github.com/jo-hoe/todomanager)](https://goreportcard.com/report/github.com/jo-hoe/todomanager)
 [![Coverage Status](https://coveralls.io/repos/github/jo-hoe/todomanager/badge.svg?branch=main)](https://coveralls.io/github/jo-hoe/todomanager?branch=main)
 
 A generic, extensible Kubernetes CronJob for managing Todoist tasks.
