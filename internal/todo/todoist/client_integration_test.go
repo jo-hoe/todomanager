@@ -117,6 +117,56 @@ func assertMove(t *testing.T, moves []mockserver.MoveCall, taskID, wantTarget st
 	t.Errorf("task %s: expected a move call, found none", taskID)
 }
 
+// TestIntegration_EmojiFeature exercises the complete emoji pipeline:
+// config -> TodoistClient -> ListTasks -> Emojify -> UpdateTask
+// against the in-process mock handler. No network, no cluster required.
+func TestIntegration_EmojiFeature(t *testing.T) {
+	// Use a task with a known matchable word ("music").
+	tasks := []wire.Task{
+		{ID: "music-task", ProjectID: "emoji-proj", Content: "music practice"},
+		{ID: "plain-task", ProjectID: "emoji-proj", Content: "xyzzy task"},
+		{ID: "already-emoji", ProjectID: "emoji-proj", Content: "🎵 already done"},
+	}
+	handler := mockserver.NewHandler(tasks, nil, slog.Default())
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	cfg := &config.Config{
+		Todoist: config.TodoistConfig{BaseURL: srv.URL},
+		Features: []feature.Config{
+			{
+				Name: "emojify",
+				Type: "emoji",
+				Config: buildYAMLNode(t, map[string]any{
+					"sourceProjectId": "emoji-proj",
+					"strategy":        "insertBefore",
+				}),
+			},
+		},
+	}
+
+	client, err := todoist.New(todoist.Config{BaseURL: srv.URL}, "dummy-token")
+	if err != nil {
+		t.Fatalf("todoist.New: %v", err)
+	}
+	if err := app.RunWithClient(context.Background(), cfg, client, slog.Default()); err != nil {
+		t.Fatalf("RunWithClient: %v", err)
+	}
+
+	updates := handler.RecordedUpdates()
+	// Only "music-task" should be updated; "plain-task" has no match and
+	// "already-emoji" is skipped because it already has an emoji.
+	if len(updates) != 1 {
+		t.Fatalf("want 1 update (music-task), got %d: %+v", len(updates), updates)
+	}
+	if updates[0].TaskID != "music-task" {
+		t.Errorf("want update for music-task, got %s", updates[0].TaskID)
+	}
+	if updates[0].Content == "music practice" {
+		t.Error("content should have changed after emojification")
+	}
+}
+
 func assertNotMoved(t *testing.T, moves []mockserver.MoveCall, taskID string) {
 	t.Helper()
 	for _, m := range moves {

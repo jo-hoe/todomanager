@@ -46,3 +46,9 @@ type Reminder struct {
 type MoveRequest struct {
 	ProjectID string `json:"project_id"`
 }
+
+// UpdateRequest is the request body for POST /api/v1/tasks/{id}.
+// Only non-empty fields are sent; omitted fields are left unchanged by the API.
+type UpdateRequest struct {
+	Content string `json:"content,omitempty"`
+}

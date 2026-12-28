@@ -27,6 +27,12 @@ type MoveCall struct {
 	ProjectID string `json:"projectId"`
 }
 
+// UpdateCall records a single update request received by the mock.
+type UpdateCall struct {
+	TaskID  string `json:"taskId"`
+	Content string `json:"content"`
+}
+
 // Handler is the mock server HTTP handler. It is safe for concurrent use.
 // Use NewHandler or NewHandlerWithPageSize to construct one, then pass it
 // to httptest.NewServer in tests or http.ListenAndServe in the deployable binary.
@@ -36,8 +42,9 @@ type Handler struct {
 	log       *slog.Logger
 	pageSize  int // 0 means use the client-requested limit (up to 200)
 
-	mu    sync.Mutex
-	moves []MoveCall
+	mu      sync.Mutex
+	moves   []MoveCall
+	updates []UpdateCall
 }
 
 // NewHandler constructs a Handler seeded with the given tasks and reminders.
@@ -61,16 +68,30 @@ func (h *Handler) RecordedMoves() []MoveCall {
 	return out
 }
 
+// RecordedUpdates returns a copy of all update calls received so far.
+func (h *Handler) RecordedUpdates() []UpdateCall {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]UpdateCall, len(h.updates))
+	copy(out, h.updates)
+	return out
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/tasks":
 		h.handleListTasks(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/location_reminders":
 		h.handleListReminders(w, r)
+	// Move MUST be checked before the bare update route (longer suffix first).
 	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tasks/") && strings.HasSuffix(r.URL.Path, "/move"):
 		h.handleMoveTask(w, r)
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tasks/"):
+		h.handleUpdateTask(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/__recorded/moves":
 		h.handleRecordedMoves(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/__recorded/updates":
+		h.handleRecordedUpdates(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -120,6 +141,32 @@ func (h *Handler) handleMoveTask(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRecordedMoves(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, h.RecordedMoves(), h.log)
+}
+
+func (h *Handler) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
+	// Path: /api/v1/tasks/{id}
+	taskID := strings.TrimPrefix(r.URL.Path, "/api/v1/tasks/")
+	if taskID == "" {
+		http.Error(w, "bad path", http.StatusBadRequest)
+		return
+	}
+
+	var req wire.UpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad body", http.StatusBadRequest)
+		return
+	}
+
+	h.mu.Lock()
+	h.updates = append(h.updates, UpdateCall{TaskID: taskID, Content: req.Content})
+	h.mu.Unlock()
+
+	h.log.Info("update recorded", "taskID", taskID, "content", req.Content)
+	writeJSON(w, wire.Task{ID: taskID, Content: req.Content}, h.log)
+}
+
+func (h *Handler) handleRecordedUpdates(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, h.RecordedUpdates(), h.log)
 }
 
 func (h *Handler) tasksForProject(projectID string) []wire.Task {

@@ -11,17 +11,28 @@ type MoveCall struct {
 	Target string
 }
 
+// UpdateCall records a single call to UpdateTask for use in tests.
+type UpdateCall struct {
+	TaskID string
+	Update TaskUpdate
+}
+
 // Fake is an in-memory implementation of Client for use in tests.
 // It returns a preset list of tasks from ListTasks and records every
-// MoveTask call so tests can assert on them.
+// MoveTask and UpdateTask call so tests can assert on them.
 type Fake struct {
 	mu    sync.Mutex
 	tasks []Task
+	// Moves records every MoveTask call.
 	Moves []MoveCall
+	// Updates records every UpdateTask call.
+	Updates []UpdateCall
 	// ListErr, if non-nil, is returned by ListTasks.
 	ListErr error
 	// MoveErr, if non-nil, is returned by MoveTask.
 	MoveErr error
+	// UpdateErr, if non-nil, is returned by UpdateTask.
+	UpdateErr error
 }
 
 // NewFake constructs a Fake client seeded with the given tasks.
@@ -48,5 +59,16 @@ func (f *Fake) MoveTask(_ context.Context, taskID, targetProjectID string) error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Moves = append(f.Moves, MoveCall{TaskID: taskID, Target: targetProjectID})
+	return nil
+}
+
+// UpdateTask records the call and returns UpdateErr if set.
+func (f *Fake) UpdateTask(_ context.Context, taskID string, update TaskUpdate) error {
+	if f.UpdateErr != nil {
+		return f.UpdateErr
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Updates = append(f.Updates, UpdateCall{TaskID: taskID, Update: update})
 	return nil
 }

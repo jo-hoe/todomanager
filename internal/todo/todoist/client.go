@@ -88,6 +88,14 @@ func (c *Client) MoveTask(ctx context.Context, taskID, targetProjectID string) e
 	return c.do(ctx, http.MethodPost, endpoint, body, nil)
 }
 
+// UpdateTask updates mutable fields of a task via POST /api/v1/tasks/{id}.
+// Only non-empty fields in update are sent; omitted fields are left unchanged.
+func (c *Client) UpdateTask(ctx context.Context, taskID string, update todo.TaskUpdate) error {
+	body := wire.UpdateRequest{Content: update.Content}
+	endpoint := fmt.Sprintf("%s/api/v1/tasks/%s", c.baseURL, taskID)
+	return c.do(ctx, http.MethodPost, endpoint, body, nil)
+}
+
 // fetchAllTasks pages through GET /api/v1/tasks for the given project.
 func (c *Client) fetchAllTasks(ctx context.Context, projectID string) ([]wire.Task, error) {
 	var all []wire.Task
