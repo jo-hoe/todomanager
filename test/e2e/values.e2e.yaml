@@ -1,0 +1,33 @@
+# E2E values for todomanager Helm chart.
+# Points the app at the in-cluster mock server so no real Todoist credentials are needed.
+#
+# IMPORTANT: sourceProjectId and rules here MUST match the mock server's DefaultSeed()
+# in internal/mockserver/mockserver.go. The seed uses:
+#   - project "e2e-source" with tasks: task-due (has due date), task-loc (has location
+#     reminder), task-plain (plain task).
+
+todoist:
+  # Override API base URL to the in-cluster mock Service
+  baseUrl: "http://todoist-mock:8080"
+  # Use an inline dummy token; no real credentials needed for E2E
+  token: "dummy-e2e-token"
+
+schedule: "0 0 31 2 *"  # Effectively never fires automatically (Feb 31); E2E triggers manually
+
+features:
+  - name: triage
+    type: mover
+    config:
+      # Must match the project ID used in DefaultSeed()
+      sourceProjectId: "e2e-source"
+      rules:
+        # Order = precedence; due-date wins by default
+        - predicate: has-due-date
+          targetProjectId: "e2e-deferred"
+        - predicate: has-location-reminder
+          targetProjectId: "e2e-location"
+
+image:
+  repository: registry.localhost:5000/todomanager
+  tag: latest
+  pullPolicy: Always

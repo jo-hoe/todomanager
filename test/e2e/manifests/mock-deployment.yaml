@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todoist-mock
+  labels:
+    app: todoist-mock
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todoist-mock
+  template:
+    metadata:
+      labels:
+        app: todoist-mock
+    spec:
+      containers:
+        - name: todoist-mock
+          image: registry.localhost:5000/todomanager-mock:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

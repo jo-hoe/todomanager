@@ -1,0 +1,13 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: todomanager-cluster
+kubeAPI:
+  # Set host IP and port explicitly on Windows to avoid kubectl connection issues.
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+registries:
+  create:
+    name: registry.localhost
+    host: "0.0.0.0"
+    hostPort: "5000"

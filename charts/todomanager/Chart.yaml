@@ -1,0 +1,11 @@
+apiVersion: v2
+name: todomanager
+description: A Helm chart for todomanager - a generic, extensible Kubernetes CronJob for managing Todoist tasks
+
+type: application
+
+# Chart version - increment on every chart change
+version: 0.1.0
+
+# Application version - must match the Docker image tag
+appVersion: "0.1.0"

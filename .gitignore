@@ -1,2 +1,22 @@
+# Editor and IDE
 /.vscode
-.examples
+.idea/
+
+# Build output
+/bin/
+*.exe
+
+# Go test cache and coverage
+*.test
+*.out
+coverage.html
+
+# Helm chart packages
+*.tgz
+
+# Local dev config (never commit real credentials or overrides)
+dev/
+
+# OS files
+.DS_Store
+Thumbs.db

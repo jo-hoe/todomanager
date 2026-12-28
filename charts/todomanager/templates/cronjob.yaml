@@ -1,0 +1,97 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "todomanager.fullname" . }}
+  labels:
+    {{- include "todomanager.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  {{- if .Values.timeZone }}
+  timeZone: {{ .Values.timeZone | quote }}
+  {{- end }}
+  startingDeadlineSeconds: {{ .Values.startingDeadlineSeconds }}
+  # Forbid concurrent runs - two simultaneous runs could race to move the same task.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.failedJobsHistoryLimit }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "todomanager.labels" . | nindent 8 }}
+    spec:
+      backoffLimit: {{ .Values.backoffLimit }}
+      ttlSecondsAfterFinished: {{ .Values.ttlSecondsAfterFinished }}
+      activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+      template:
+        metadata:
+          annotations:
+            # Roll the pod when the ConfigMap changes so the next job run picks up new config.
+            checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+            {{- with .Values.podAnnotations }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          labels:
+            {{- include "todomanager.labels" . | nindent 12 }}
+            {{- with .Values.podLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        spec:
+          # Job runs to completion and serves no endpoints.
+          # Liveness, readiness, and startup probes are intentionally omitted.
+          restartPolicy: OnFailure
+          # The job only calls the external Todoist API; no Kubernetes API access is needed.
+          automountServiceAccountToken: false
+          serviceAccountName: {{ include "todomanager.serviceAccountName" . }}
+          # Pod-level security context
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: {{ .Chart.Name }}
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              # Container-level security context
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: config
+                  mountPath: /run/config
+                  readOnly: true
+                - name: token
+                  mountPath: /run/secrets/todoist
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: {{ include "todomanager.fullname" . }}-config
+                items:
+                  - key: config.yaml
+                    path: config.yaml
+            - name: token
+              secret:
+                secretName: {{ include "todomanager.secretName" . }}
+                items:
+                  - key: {{ .Values.todoist.existingSecretKey | default "token" }}
+                    path: token
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
