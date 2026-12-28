@@ -1,5 +1,9 @@
 # Default values for todomanager.
 
+# -- Selects the active backend. Valid values: todoist, mstodo.
+# Determines which secret block is used and which config is rendered into the ConfigMap.
+backend: todoist
+
 image:
   # -- Container image repository
   repository: ghcr.io/jo-hoe/todomanager
@@ -50,21 +54,47 @@ resources:
 todoist:
   # -- Base URL of the Todoist API. Override to point at the mock server in E2E testing.
   baseUrl: "https://api.todoist.com"
-  # -- Name of an existing Kubernetes Secret containing the Todoist API token.
-  # The Secret must have a key matching existingSecretKey.
-  # Either existingSecret OR token must be set, not both.
-  existingSecret: ""
-  # -- Key within existingSecret that holds the token value
-  existingSecretKey: token
-  # -- Inline Todoist API token (discouraged - prefer existingSecret for GitOps safety).
-  # The chart will create a Secret from this value.
-  # Either existingSecret OR token must be set, not both.
-  token: ""
+  secrets:
+    # -- Create a Kubernetes Secret from the base64-encoded token value.
+    # Set to true and provide tokenBase64 when you want the chart to manage the Secret.
+    # Either create=true (with tokenBase64) OR name must be set, not both.
+    create: false
+    # -- Name of an existing Kubernetes Secret containing the Todoist API token.
+    # The Secret must have a key matching tokenFilename. Used when create=false.
+    name: ""
+    # -- Base64-encoded Todoist API token (run: echo -n 'your-token' | base64).
+    # Only used when create=true.
+    tokenBase64: ""
+    # -- Key name inside the Secret that holds the token.
+    tokenFilename: "token"
+    # -- Mount path for the token Secret inside the container.
+    mountPath: "/run/secrets/todoist"
+
+mstodo:
+  # -- Base URL of the Microsoft Graph API. Override for E2E testing.
+  baseUrl: "https://graph.microsoft.com/v1.0"
+  # -- OAuth2 tenant: common, consumers, organizations, or a tenant id.
+  tenant: "consumers"
+  secrets:
+    # -- Create a Kubernetes Secret from the base64-encoded credentials JSON.
+    # Set to true and provide credentialsBase64 when you want the chart to manage the Secret.
+    # Either create=true (with credentialsBase64) OR name must be set, not both.
+    create: false
+    # -- Name of an existing Kubernetes Secret containing the mstodo credentials JSON.
+    # The Secret must have a key matching credentialsFilename. Used when create=false.
+    name: ""
+    # -- Base64-encoded credentials.json (run: base64 -w0 credentials.json).
+    # Only used when create=true.
+    credentialsBase64: ""
+    # -- Key name inside the Secret that holds the credentials JSON.
+    credentialsFilename: "credentials"
+    # -- Mount path for the credentials Secret inside the container.
+    mountPath: "/run/secrets/mstodo"
 
 # -- List of feature instances to run. Each entry requires a name, a type, and
-# a type-specific config block. The mover type moves tasks matching ordered rules
-# from a source project to target projects.
-# Example:
+# a type-specific config block.
+# Examples:
+#   Todoist/mstodo mover:
 #   - name: triage
 #     type: mover
 #     config:
@@ -74,6 +104,12 @@ todoist:
 #           targetProjectId: "220474330"
 #         - predicate: has-location-reminder
 #           targetProjectId: "220474331"
+#   Todoist/mstodo emoji:
+#   - name: prettify
+#     type: emoji
+#     config:
+#       sourceProjectId: "220474322"
+#       strategy: insertBefore
 features: []
 
 serviceAccount:

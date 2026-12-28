@@ -1,5 +1,7 @@
 github.com/jo-hoe/goemoji v0.0.0-20261228124537-7cad039d4b14 h1:VG3fVtkwxekIlaTDTtLXcXK+y/1+0MNG1as3pf9EPZo=
 github.com/jo-hoe/goemoji v0.0.0-20261228124537-7cad039d4b14/go.mod h1:MMxAeJ+tOBk9z/JonGNfPd/ZDjiGSZZo06OqwJBjcUE=
+golang.org/x/oauth2 v0.38.0 h1:uW7XQbcu1eoiQS7uMJvLOjPMl04bTbmY1VeRPxvbspI=
+golang.org/x/oauth2 v0.38.0/go.mod h1:IxwZNxUULJmpBFf9K/9NTMSIfZZuvuTy1gGxhigP/58=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=

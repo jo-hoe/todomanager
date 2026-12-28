@@ -125,3 +125,103 @@ func TestLoadToken_FileNotFound(t *testing.T) {
 		t.Error("expected error for missing token file")
 	}
 }
+
+func TestLoad_MSTodoBackend_Valid(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+backend: mstodo
+mstodo:
+  baseUrl: "http://localhost:8080"
+  tenant: "consumers"
+  credentialsPath: "/run/secrets/mstodo/credentials"
+features:
+  - name: prettify
+    type: emoji
+    config:
+      sourceProjectId: "1"
+`)
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Backend != config.BackendMSTodo {
+		t.Errorf("want backend=mstodo, got %s", cfg.Backend)
+	}
+	if cfg.MSTodo.Tenant != "consumers" {
+		t.Errorf("want tenant=consumers, got %s", cfg.MSTodo.Tenant)
+	}
+}
+
+func TestLoad_InvalidBackend(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+backend: unknown
+features:
+  - name: x
+    type: mover
+`)
+	if _, err := config.Load(path); err == nil {
+		t.Error("expected error for unknown backend")
+	}
+}
+
+func TestLoad_DefaultBackendIsTodoist(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "config.yaml", `
+features:
+  - name: x
+    type: mover
+`)
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Backend != config.BackendTodoist {
+		t.Errorf("want default backend=todoist, got %s", cfg.Backend)
+	}
+}
+
+func TestLoadMSTodoCredentials_Valid(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"clientId":"cid","refreshToken":"rt","tenant":"consumers"}`)
+	creds, err := config.LoadMSTodoCredentials(path)
+	if err != nil {
+		t.Fatalf("LoadMSTodoCredentials: %v", err)
+	}
+	if creds.ClientID != "cid" {
+		t.Errorf("want clientId=cid, got %s", creds.ClientID)
+	}
+	if creds.RefreshToken != "rt" {
+		t.Errorf("want refreshToken=rt, got %s", creds.RefreshToken)
+	}
+}
+
+func TestLoadMSTodoCredentials_MissingClientID(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"refreshToken":"rt"}`)
+	if _, err := config.LoadMSTodoCredentials(path); err == nil {
+		t.Error("expected error for missing clientId")
+	}
+}
+
+func TestLoadMSTodoCredentials_MissingRefreshToken(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `{"clientId":"cid"}`)
+	if _, err := config.LoadMSTodoCredentials(path); err == nil {
+		t.Error("expected error for missing refreshToken")
+	}
+}
+
+func TestLoadMSTodoCredentials_InvalidJSON(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "credentials", `not-json`)
+	if _, err := config.LoadMSTodoCredentials(path); err == nil {
+		t.Error("expected error for invalid JSON")
+	}
+}
+
+func TestLoadMSTodoCredentials_FileNotFound(t *testing.T) {
+	if _, err := config.LoadMSTodoCredentials("/nonexistent/credentials"); err == nil {
+		t.Error("expected error for missing credentials file")
+	}
+}

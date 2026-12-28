@@ -67,8 +67,12 @@ spec:
                 - name: config
                   mountPath: /run/config
                   readOnly: true
-                - name: token
-                  mountPath: /run/secrets/todoist
+                - name: secret
+                  {{- if eq .Values.backend "mstodo" }}
+                  mountPath: {{ .Values.mstodo.secrets.mountPath | default "/run/secrets/mstodo" }}
+                  {{- else }}
+                  mountPath: {{ .Values.todoist.secrets.mountPath | default "/run/secrets/todoist" }}
+                  {{- end }}
                   readOnly: true
           volumes:
             - name: config
@@ -77,16 +81,17 @@ spec:
                 items:
                   - key: config.yaml
                     path: config.yaml
-            - name: token
+            - name: secret
               secret:
-                secretName: {{ include "todomanager.secretName" . }}
+                secretName: {{ include "todomanager.secretName" . | trim }}
                 items:
-                    {{- if .Values.todoist.existingSecret }}
-                  - key: {{ .Values.todoist.existingSecretKey | default "token" }}
-                    {{- else }}
-                  - key: token
-                    {{- end }}
-                    path: token
+                  {{- if eq .Values.backend "mstodo" }}
+                  - key: {{ .Values.mstodo.secrets.credentialsFilename | default "credentials" }}
+                    path: {{ .Values.mstodo.secrets.credentialsFilename | default "credentials" }}
+                  {{- else }}
+                  - key: {{ .Values.todoist.secrets.tokenFilename | default "token" }}
+                    path: {{ .Values.todoist.secrets.tokenFilename | default "token" }}
+                  {{- end }}
           {{- with .Values.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}

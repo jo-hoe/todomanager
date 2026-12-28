@@ -1,14 +1,12 @@
 // Package config handles loading and validating the application configuration.
 // All configuration is delivered as mounted files:
 //   - The YAML config is mounted at CONFIG_PATH (default /run/config/config.yaml).
-//   - The Todoist API token is mounted as a file at TOKEN_PATH
-//     (default /run/secrets/todoist/token).
-//
-// The token is never stored in the YAML config and never read from an environment
-// variable, to avoid leakage via /proc, crash dumps, or child processes.
+//   - Secrets (Todoist token, mstodo credentials) are separate mounted files and
+//     are never stored in the YAML config or in environment variables.
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -17,9 +15,16 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/jo-hoe/todomanager/internal/feature"
+	"github.com/jo-hoe/todomanager/internal/todo/mstodo"
 )
 
-const defaultBaseURL = "https://api.todoist.com"
+const (
+	defaultTodoistBaseURL = "https://api.todoist.com"
+	// BackendTodoist selects the Todoist backend.
+	BackendTodoist = "todoist"
+	// BackendMSTodo selects the Microsoft To Do backend.
+	BackendMSTodo = "mstodo"
+)
 
 // TodoistConfig holds connection settings for the Todoist backend.
 type TodoistConfig struct {
@@ -28,9 +33,29 @@ type TodoistConfig struct {
 	BaseURL string `yaml:"baseUrl"`
 }
 
+// MSTodoConfig holds connection settings for the Microsoft To Do backend.
+type MSTodoConfig struct {
+	// BaseURL is the root URL of the Microsoft Graph API.
+	// Defaults to https://graph.microsoft.com/v1.0 when empty.
+	BaseURL string `yaml:"baseUrl"`
+	// TokenURL is the base URL for OAuth2 token endpoints.
+	// Defaults to https://login.microsoftonline.com when empty.
+	// Override in tests to point at the token mock.
+	TokenURL string `yaml:"tokenUrl"`
+	// Tenant is the OAuth2 tenant: common, consumers, organizations, or a tenant id.
+	// Defaults to "consumers" when empty.
+	Tenant string `yaml:"tenant"`
+	// CredentialsPath is the path to the mounted credentials JSON file.
+	// Defaults to /run/secrets/mstodo/credentials when empty.
+	CredentialsPath string `yaml:"credentialsPath"`
+}
+
 // Config is the top-level application configuration loaded from the YAML file.
 type Config struct {
+	// Backend selects the active backend: "todoist" (default) or "mstodo".
+	Backend  string           `yaml:"backend"`
 	Todoist  TodoistConfig    `yaml:"todoist"`
+	MSTodo   MSTodoConfig     `yaml:"mstodo"`
 	Features []feature.Config `yaml:"features"`
 }
 
@@ -44,9 +69,7 @@ func Load(path string) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("config: parse %s: %w", path, err)
 	}
-	if cfg.Todoist.BaseURL == "" {
-		cfg.Todoist.BaseURL = defaultBaseURL
-	}
+	applyDefaults(&cfg)
 	if err := validate(&cfg); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
@@ -68,8 +91,44 @@ func LoadToken(tokenPath string) (string, error) {
 	return token, nil
 }
 
+// LoadMSTodoCredentials reads and parses the mstodo credentials JSON file at path.
+// The returned struct is owned by the mstodo package to avoid an import cycle between
+// config and the backend packages.
+func LoadMSTodoCredentials(path string) (*mstodo.Credentials, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // path comes from a trusted env var, not user input
+	if err != nil {
+		return nil, fmt.Errorf("config: read mstodo credentials from %s: %w", path, err)
+	}
+	var creds mstodo.Credentials
+	if err := json.Unmarshal(data, &creds); err != nil {
+		return nil, fmt.Errorf("config: parse mstodo credentials from %s: %w", path, err)
+	}
+	if creds.ClientID == "" {
+		return nil, fmt.Errorf("config: mstodo credentials in %s: clientId is required", path)
+	}
+	if creds.RefreshToken == "" {
+		return nil, fmt.Errorf("config: mstodo credentials in %s: refreshToken is required", path)
+	}
+	return &creds, nil
+}
+
+func applyDefaults(cfg *Config) {
+	if cfg.Backend == "" {
+		cfg.Backend = BackendTodoist
+	}
+	if cfg.Todoist.BaseURL == "" {
+		cfg.Todoist.BaseURL = defaultTodoistBaseURL
+	}
+}
+
 func validate(cfg *Config) error {
 	var errs []error
+	switch cfg.Backend {
+	case BackendTodoist, BackendMSTodo:
+		// valid
+	default:
+		errs = append(errs, fmt.Errorf("backend %q is not supported; valid values: todoist, mstodo", cfg.Backend))
+	}
 	if len(cfg.Features) == 0 {
 		errs = append(errs, errors.New("at least one feature must be configured"))
 	}

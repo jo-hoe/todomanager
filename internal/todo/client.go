@@ -1,6 +1,14 @@
 package todo
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrTaskNotCached is returned when a MoveTask or UpdateTask is called for a task
+// that was not seen in a prior ListTasks call. Features always call ListTasks first,
+// so this indicates a programming error or a race condition.
+var ErrTaskNotCached = errors.New("task not found in cache")
 
 // Client is the backend-agnostic interface for reading and modifying tasks.
 // A backend (e.g. Todoist, MS To Do) implements this interface; features
