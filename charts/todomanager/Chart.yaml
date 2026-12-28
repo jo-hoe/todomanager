@@ -4,9 +4,6 @@ description: A Helm chart for todomanager - a generic, extensible Kubernetes Cro
 
 type: application
 
-# Chart version - increment on every chart change
-# BREAKING CHANGE in 1.0.0: todoist.token/existingSecret moved to todoist.secrets.*
-# and mstodo backend support added with its own secrets block.
 version: 1.0.0
 
 # Application version - must match the Docker image tag
