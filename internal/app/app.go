@@ -12,6 +12,7 @@ import (
 
 	"github.com/jo-hoe/todomanager/internal/config"
 	"github.com/jo-hoe/todomanager/internal/feature"
+	"github.com/jo-hoe/todomanager/internal/feature/emoji"
 	"github.com/jo-hoe/todomanager/internal/feature/mover"
 	"github.com/jo-hoe/todomanager/internal/feature/predicate"
 	"github.com/jo-hoe/todomanager/internal/todo"
@@ -23,6 +24,7 @@ import (
 func registry() feature.Registry {
 	return feature.Registry{
 		"mover": mover.Factory,
+		"emoji": emoji.Factory,
 	}
 }
 

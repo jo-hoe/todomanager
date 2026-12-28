@@ -67,3 +67,31 @@ func TestFake_MoveTask_ReturnsMoveErr(t *testing.T) {
 		t.Error("no move should be recorded on error")
 	}
 }
+
+func TestFake_UpdateTask_RecordsUpdates(t *testing.T) {
+	f := todo.NewFake(nil)
+	update := todo.TaskUpdate{Content: "new title"}
+	if err := f.UpdateTask(context.Background(), "task1", update); err != nil {
+		t.Fatalf("UpdateTask: %v", err)
+	}
+	if len(f.Updates) != 1 {
+		t.Fatalf("want 1 update recorded, got %d", len(f.Updates))
+	}
+	if f.Updates[0].TaskID != "task1" {
+		t.Errorf("want TaskID=task1, got %s", f.Updates[0].TaskID)
+	}
+	if f.Updates[0].Update.Content != "new title" {
+		t.Errorf("want Content=new title, got %s", f.Updates[0].Update.Content)
+	}
+}
+
+func TestFake_UpdateTask_ReturnsUpdateErr(t *testing.T) {
+	f := todo.NewFake(nil)
+	f.UpdateErr = errors.New("update error")
+	if err := f.UpdateTask(context.Background(), "t1", todo.TaskUpdate{Content: "x"}); err == nil {
+		t.Error("expected error from UpdateErr")
+	}
+	if len(f.Updates) != 0 {
+		t.Error("no update should be recorded on error")
+	}
+}

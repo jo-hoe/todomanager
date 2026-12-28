@@ -227,3 +227,57 @@ func TestNewHandlerWithPageSize_LimitsPage(t *testing.T) {
 		t.Error("want next cursor when page is capped")
 	}
 }
+
+func TestUpdateTask_RecordsUpdate(t *testing.T) {
+	h, srv := newTestHandler(t)
+	defer srv.Close()
+
+	body := `{"content":"new title"}`
+	resp, err := http.Post(srv.URL+"/api/v1/tasks/task-due", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("POST: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("want 200, got %d", resp.StatusCode)
+	}
+
+	updates := h.RecordedUpdates()
+	if len(updates) != 1 {
+		t.Fatalf("want 1 recorded update, got %d", len(updates))
+	}
+	if updates[0].TaskID != "task-due" {
+		t.Errorf("want TaskID=task-due, got %s", updates[0].TaskID)
+	}
+	if updates[0].Content != "new title" {
+		t.Errorf("want Content=new title, got %s", updates[0].Content)
+	}
+}
+
+func TestUpdateTask_DoesNotCollideWithMoveRoute(t *testing.T) {
+	h, srv := newTestHandler(t)
+	defer srv.Close()
+
+	// move a task
+	moveBody := `{"project_id":"target"}`
+	resp, err := http.Post(srv.URL+"/api/v1/tasks/task-due/move", "application/json", strings.NewReader(moveBody))
+	if err != nil {
+		t.Fatalf("POST move: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	// update a different task
+	updateBody := `{"content":"new title"}`
+	resp2, err := http.Post(srv.URL+"/api/v1/tasks/task-loc", "application/json", strings.NewReader(updateBody))
+	if err != nil {
+		t.Fatalf("POST update: %v", err)
+	}
+	defer func() { _ = resp2.Body.Close() }()
+
+	if len(h.RecordedMoves()) != 1 {
+		t.Errorf("want 1 move, got %d", len(h.RecordedMoves()))
+	}
+	if len(h.RecordedUpdates()) != 1 {
+		t.Errorf("want 1 update, got %d", len(h.RecordedUpdates()))
+	}
+}

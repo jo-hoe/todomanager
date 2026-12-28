@@ -2,7 +2,7 @@ package todo
 
 import "context"
 
-// Client is the backend-agnostic interface for reading and moving tasks.
+// Client is the backend-agnostic interface for reading and modifying tasks.
 // A backend (e.g. Todoist, MS To Do) implements this interface; features
 // depend only on this interface, never on a concrete backend type.
 type Client interface {
@@ -13,4 +13,16 @@ type Client interface {
 	// MoveTask moves the task identified by taskID into the project identified
 	// by targetProjectID.
 	MoveTask(ctx context.Context, taskID, targetProjectID string) error
+
+	// UpdateTask updates mutable fields of a task. Only non-empty fields in
+	// update are applied; omitted fields are left unchanged.
+	UpdateTask(ctx context.Context, taskID string, update TaskUpdate) error
+}
+
+// TaskUpdate carries the mutable fields that can be changed on a task.
+// Only populated fields are sent to the backend. Using a struct (rather than
+// individual parameters) keeps the signature stable as more fields are added.
+type TaskUpdate struct {
+	// Content, when non-empty, sets the task title.
+	Content string
 }

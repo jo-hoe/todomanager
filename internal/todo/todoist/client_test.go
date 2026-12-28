@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/jo-hoe/todomanager/internal/todo"
 	"github.com/jo-hoe/todomanager/internal/todo/todoist"
 	"github.com/jo-hoe/todomanager/internal/todoist/wire"
 )
@@ -320,5 +321,49 @@ func TestListTasks_ContextCancellation(t *testing.T) {
 	_, err := newTestClient(t, srv.URL).ListTasks(ctx, "p1")
 	if err == nil {
 		t.Error("expected error on cancelled context")
+	}
+}
+
+func TestUpdateTask_SendsCorrectBodyAndPath(t *testing.T) {
+	var gotPath string
+	var gotBody wire.UpdateRequest
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(wire.Task{ID: "task1", Content: gotBody.Content}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := newTestClient(t, srv.URL).UpdateTask(context.Background(), "task1", todo.TaskUpdate{Content: "new title"})
+	if err != nil {
+		t.Fatalf("UpdateTask: %v", err)
+	}
+	if gotPath != "/api/v1/tasks/task1" {
+		t.Errorf("want path /api/v1/tasks/task1, got %s", gotPath)
+	}
+	if gotBody.Content != "new title" {
+		t.Errorf("want Content=new title, got %s", gotBody.Content)
+	}
+}
+
+func TestUpdateTask_ServerError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := newTestClient(t, srv.URL).UpdateTask(context.Background(), "task1", todo.TaskUpdate{Content: "x"})
+	if err == nil {
+		t.Error("expected error on 500 response from update")
 	}
 }
