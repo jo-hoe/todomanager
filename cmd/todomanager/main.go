@@ -16,7 +16,14 @@ import (
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("todomanager failed", "err", err)
+		os.Exit(1)
+	}
+}
 
+// run is the actual entry point, extracted so deferred calls execute before os.Exit.
+func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
@@ -24,15 +31,14 @@ func main() {
 	tokenPath := envOrDefault("TOKEN_PATH", "/run/secrets/todoist/token")
 
 	cfg, err := config.Load(configPath)
-	failOnError(log, "load config", err)
-
-	token, err := config.LoadToken(tokenPath)
-	failOnError(log, "load token", err)
-
-	if err := app.Run(ctx, cfg, token, log); err != nil {
-		log.Error("todomanager failed", "err", err)
-		os.Exit(1)
+	if err != nil {
+		return err
 	}
+	token, err := config.LoadToken(tokenPath)
+	if err != nil {
+		return err
+	}
+	return app.Run(ctx, cfg, token, log)
 }
 
 func envOrDefault(key, defaultVal string) string {
@@ -40,11 +46,4 @@ func envOrDefault(key, defaultVal string) string {
 		return v
 	}
 	return defaultVal
-}
-
-func failOnError(log *slog.Logger, op string, err error) {
-	if err != nil {
-		log.Error("startup failed", "op", op, "err", err)
-		os.Exit(1)
-	}
 }

@@ -14,5 +14,5 @@ func (t *bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	// Clone the request so we do not mutate the caller's copy.
 	r = r.Clone(r.Context())
 	r.Header.Set("Authorization", "Bearer "+t.token)
-	return t.base.RoundTrip(r)
+	return t.base.RoundTrip(r) //nolint:wrapcheck // RoundTripper interface contract requires unwrapped transport errors
 }

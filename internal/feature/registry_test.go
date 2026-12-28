@@ -17,7 +17,7 @@ func (s *stubFeature) Run(_ context.Context) error { return nil }
 
 func TestRegistry_Build_UnknownType(t *testing.T) {
 	reg := feature.Registry{}
-	_, err := reg.Build(feature.FeatureConfig{Name: "x", Type: "unknown"}, feature.Deps{})
+	_, err := reg.Build(feature.Config{Name: "x", Type: "unknown"}, feature.Deps{})
 	if err == nil {
 		t.Error("expected error for unknown feature type")
 	}
@@ -34,7 +34,7 @@ func TestRegistry_Build_DispatchesToFactory(t *testing.T) {
 			return &stubFeature{name: deps.InstanceName}, nil
 		},
 	}
-	f, err := reg.Build(feature.FeatureConfig{Name: "my-instance", Type: "stub"}, feature.Deps{})
+	f, err := reg.Build(feature.Config{Name: "my-instance", Type: "stub"}, feature.Deps{})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}

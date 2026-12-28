@@ -29,7 +29,7 @@ func TestIntegration_FullPath(t *testing.T) {
 
 	cfg := &config.Config{
 		Todoist: config.TodoistConfig{BaseURL: srv.URL},
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{
 				Name: "triage",
 				Type: "mover",
@@ -77,7 +77,7 @@ func TestIntegration_PaginationExercised(t *testing.T) {
 
 	cfg := &config.Config{
 		Todoist: config.TodoistConfig{BaseURL: srv.URL},
-		Features: []feature.FeatureConfig{
+		Features: []feature.Config{
 			{
 				Name: "pagtest",
 				Type: "mover",

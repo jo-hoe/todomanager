@@ -21,7 +21,7 @@ func newTestHandler(t *testing.T) (*mockserver.Handler, *httptest.Server) {
 
 func getJSON(t *testing.T, url string, out any) {
 	t.Helper()
-	resp, err := http.Get(url)
+	resp, err := http.Get(url) //nolint:gosec,noctx // test helper; variable URL is intentional
 	if err != nil {
 		t.Fatalf("GET %s: %v", url, err)
 	}
